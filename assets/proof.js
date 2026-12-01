@@ -5,7 +5,7 @@
    - Before and after ([data-pf]): the business's own Google profile, switched in place.
    - Video testimonials ([data-vt]): the card plays on hover, muted, with the words on screen. A click or a tap
      opens the film full screen with sound; the card grows into it.
-   - Films ([data-vt="film"], the hero's story): no preview; a click on [data-vt-open] inside it, or on a
+   - Films ([data-vt="film"]; the hero's story film until 2026-12-01): no preview; a click on [data-vt-open] inside it, or on a
      [data-vt-for="<its id>"] button anywhere (the phone's link), opens it in the same dialog, 16:9 when
      data-shape="wide". The video loads only then.
    Tier C (reduced motion, Save-Data, ?tier=c): every scene at its end state, nothing plays by itself.

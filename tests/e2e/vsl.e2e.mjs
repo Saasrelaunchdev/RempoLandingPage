@@ -159,3 +159,55 @@ test("on a phone the video moves nothing in the first screen: the landing page's
   assert.ok(opt && opt.y + opt.height <= PHONE.viewport.height, "/customers: the first question's last answer is no longer in the first screen");
   await meta.ctx.close();
 });
+
+// The player in the page (not the dialog's): its stand-in's log of commands
+const inlineGot = async (page) => {
+  const h = await page.locator(".vsl-frame iframe.vsl-player").elementHandle();
+  const f = h && (await h.contentFrame());
+  return f ? f.evaluate(() => window.got) : [];
+};
+
+test("the hero keeps its animated picture and opens the VSL with sound in the video dialog; Escape closes it and the player goes", async () => {
+  const { ctx, page, mux, errors } = await open("/", PC);
+  await page.waitForTimeout(300);
+  assert.deepEqual(mux, [], "something loaded from Mux before the click");
+  assert.ok(await page.locator("#hero-vsl .scene.sc-street").isVisible(), "the hero's animated street is gone");
+  assert.equal(await page.locator("#hero-vsl .hero-face img").getAttribute("src"), "/media/vsl/rempo-vsl-founder.webp", "the badge lost the founder's face");
+  assert.match(await page.textContent("#hero-vsl .hero-play"), /Hear it from the founder\s*10:27 · price included/, "the badge's words");
+  await page.locator("#hero-vsl .hero-film").click();
+  const dlg = page.locator("dialog.vsl-dlg");
+  await dlg.waitFor({ state: "visible" });
+  const src = new URL(await dlg.locator("iframe").getAttribute("src"));
+  assert.equal(src.origin + src.pathname, `https://player.mux.com/${VSL.playbackId}`, "the dialog plays site.vsl's video");
+  for (const [k, v] of [["autoplay", "true"], ["muted", null], ["disable-mux-data", "true"], ["disable-cookies", "true"], ["poster", new URL(VSL.poster, base).href]]) {
+    assert.equal(src.searchParams.get(k), v, `the dialog player's ${k}`);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.classList.contains("vt-open")), "the page behind should stay put");
+  assert.ok(await page.evaluate(() => document.activeElement.classList.contains("vt-x")), "focus should start on the close button");
+  await page.keyboard.press("Escape");
+  await until(async () => !(await dlg.evaluate((d) => d.open)), "the dialog to close on Escape");
+  assert.equal(await dlg.locator("iframe").count(), 0, "the player stays after the dialog closed");
+  assert.ok(await page.evaluate(() => document.activeElement.classList.contains("hero-film")), "focus should go back to the hero");
+  assert.ok(!(await page.evaluate(() => document.documentElement.classList.contains("vt-open"))), "the page should scroll again");
+  assert.deepEqual(errors, [], "script errors");
+  await ctx.close();
+});
+
+test("on a phone the hero's link opens the VSL, and a VSL playing in the page pauses first: one video at a time", async () => {
+  const { ctx, page, errors } = await open("/", PHONE);
+  assert.match(await page.textContent(".hero-watch button"), /Hear it from the founder \(10:27\)/, "the phone's link");
+  await toVideo(page);
+  await until(() => page.locator(".vsl-sound").isVisible(), '"Tap for sound"');
+  await page.locator(".vsl-sound").click();
+  await until(async () => (await inlineGot(page)).includes("unmute"), "unmute");
+  await toTop(page);
+  await page.waitForTimeout(400);
+  const before = (await inlineGot(page)).filter((m) => m === "pause").length;
+  await page.locator(".hero-watch button").click();
+  await page.locator("dialog.vsl-dlg").waitFor({ state: "visible" });
+  await until(async () => (await inlineGot(page)).filter((m) => m === "pause").length > before, "the page's player to pause when the dialog opens");
+  await page.locator("dialog.vsl-dlg .vt-x").click();
+  await until(async () => !(await page.locator("dialog.vsl-dlg").evaluate((d) => d.open)), "the dialog to close");
+  assert.deepEqual(errors, [], "script errors");
+  await ctx.close();
+});
