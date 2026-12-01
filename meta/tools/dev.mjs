@@ -52,9 +52,10 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
   ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".json": "application/json", ".ics": "text/calendar",
   ".mjs": "text/javascript; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm", ".vtt": "text/vtt; charset=utf-8" };
 // The master page's proof, which the pages share in production (one Vercel project): its styles and script
-// (/assets/proof.*), its pictures and films (/media/...), and /api/proof (here: the seed, the set the pages are built with)
+// (/assets/proof.*), its pictures and films (/media/...), and /api/proof (here: the seed, the set the pages are built with).
+// Also the sales video's script (/assets/vsl.js), shared the same way.
 const MASTER = path.join(ROOT, "..");
-const MASTER_FILES = /^\/(assets\/(proof\.css|proof\.js|proof-render\.mjs)|media\/[a-z0-9/._-]+)$/;
+const MASTER_FILES = /^\/(assets\/(proof\.css|proof\.js|proof-render\.mjs|vsl\.js)|media\/[a-z0-9/._-]+)$/;
 const { buildPublished } = await import(pathToFileURL(path.join(MASTER, "api", "_lib", "proof", "store.mjs")).href);
 const { seedContent } = await import(pathToFileURL(path.join(MASTER, "api", "_lib", "proof", "seed.mjs")).href);
 

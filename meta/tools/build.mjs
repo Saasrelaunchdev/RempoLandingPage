@@ -264,6 +264,31 @@ function report(v) {
 </section>`;
 }
 
+/* ---------- The sales video (site.vsl, type "mux", placement "report"): its own section after the Gap Report section,
+   the owner's line above the player. ../assets/vsl.js (shared with the master page) brings in the poster when the frame
+   is a screen away and Mux's player when the visitor reaches it, muted with a "Tap for sound" button, Mux Data and its
+   cookies off ---------- */
+const VSL = SITE.vsl && SITE.vsl.type === "mux" && SITE.vsl.playbackId && SITE.vsl.placement === "report" ? SITE.vsl : null;
+function vsl() {
+  if (!VSL) return "";
+  const V = C.vsl, id = String(VSL.playbackId);
+  const poster = VSL.poster || `https://image.mux.com/${encodeURIComponent(id)}/thumbnail.jpg`;
+  const title = fill(V.title, { length: VSL.length || "" });
+  // Without JavaScript: the player as it is, no autoplay (a poster on this site needs a full URL, so Mux's own then)
+  const q = new URLSearchParams(/^https:\/\//.test(poster) ? { poster } : {});
+  q.set("disable-mux-data", "true");
+  q.set("disable-cookies", "true");
+  return `<section class="proof sec vsl-sec" id="vsl" aria-labelledby="vsl-h">
+  <div class="wrap">
+    <h2 class="vsl-line" id="vsl-h">${esc(V.line)}</h2>
+    <div class="vsl-frame" data-vsl="${esc(id)}" data-vsl-poster="${esc(poster)}" data-vsl-title="${esc(title)}">
+      <button type="button" class="vsl-sound" hidden><span><i>${ic("i-volume-x")}</i>${esc(V.sound)}</span></button>
+      <noscript><iframe src="https://player.mux.com/${encodeURIComponent(id)}?${esc(q.toString())}" title="${esc(title)}" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></noscript>
+    </div>
+  </div>
+</section>`;
+}
+
 function leaks(v) {
   const L = C.leaks;
   return `<section class="proof sec tint" id="leaks" aria-labelledby="leaks-h">
@@ -446,6 +471,7 @@ ${canonical ? `<link rel="canonical" href="${esc(canonical)}">\n` : ""}<meta pro
 <main id="main">
 ${hero(v)}
 ${report(v)}
+${vsl()}
 ${leaks(v)}
 ${service()}
 ${cases()}
@@ -460,7 +486,7 @@ ${footer()}
 ${cookieNotice()}
 <script type="application/json" id="rm-data">${data}</script>
 <script src="${V["/assets/app.js"]}" defer></script>
-${PUB.cases.length || PUB.testimonials.length ? `<script src="${masterAsset("/assets/proof.js")}" defer></script>` : ""}
+${PUB.cases.length || PUB.testimonials.length ? `<script src="${masterAsset("/assets/proof.js")}" defer></script>` : ""}${VSL ? `\n<script src="${masterAsset("/assets/vsl.js")}" defer></script>` : ""}
 </body>
 </html>
 `;

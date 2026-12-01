@@ -4,8 +4,9 @@
  * each with its own headline, the survey data and the script; every link stays under site.path, except links to the
  * legal pages (../legal/, built from ../legal-src/), which must exist; every asset exists; the notice at collection
  * and the footer's legal links; {TBD} only inside preview-only notes; no em dashes; the noindex; no pixel, cookie
- * notice or canonical until they are set, and no tracker in the page's head ever (they wait for consent); the weight
- * stays small; and the master page's Vercel project serves it all (root vercel.json, .vercelignore, api/meta-lead.mjs).
+ * notice or canonical until they are set, and no tracker in the page's head ever (they wait for consent); the sales
+ * video right after the Gap Report section, with Mux Data and its cookies off; the weight stays small; and the master
+ * page's Vercel project serves it all (root vercel.json, .vercelignore, api/meta-lead.mjs).
  *   node tests/check-build.mjs
  */
 import { execFileSync } from "node:child_process";
@@ -26,7 +27,8 @@ const SITE = (await import(pathToFileURL(path.join(ROOT, "content", "site.mjs"))
 const BASE = SITE.path, OUT = path.join(REPO, BASE.slice(1));
 ok(`${BASE.slice(1)}/ is what the sources build`, fresh, out.trim());
 const SURVEY = (await import(pathToFileURL(path.join(ROOT, "content", "survey.mjs")).href)).default;
-const unescape = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const COPY = JSON.parse(readFileSync(path.join(ROOT, "content", "copy.json"), "utf8"));
+const unescape =(s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 for (const v of variants) {
   const file = path.join(OUT, v.slug ? path.join(v.slug, "index.html") : "index.html");
   const label = v.slug ? `${BASE}/${v.slug}` : BASE;
@@ -42,8 +44,9 @@ for (const v of variants) {
   ok(`${label}: the PC hero line and the phone one, each marked for its screen`, html.includes(`<p class="lead m-hide">${v.lead.replace(/'/g, "&#39;")}</p>`) && (!v.leadShort || html.includes(`<p class="lead m-only">${v.leadShort.replace(/'/g, "&#39;")}</p>`)));
   ok(`${label}: every question in the HTML (Meta's crawler reads the page)`, SURVEY.steps.every((s) => html.includes(s.q.replace(/'/g, "&#39;"))));
   const links = [...html.matchAll(/(?:src|href|srcset)="([^"]+)"/g), ...html.matchAll(/url\(([^)]+)\)/g)].flatMap((m) => m[1].split(",").map((x) => x.trim().split(" ")[0]));
-  // The master page's proof is shared with it on the one site: its styles and script, its media, its case study pages
-  const SHARED = /^\/(assets\/proof\.(css|js)\?v=[a-f0-9]{10}|media\/[a-z0-9/._-]+|case-studies\/[a-z0-9-]+\/)$/;
+  // The master page's proof is shared with it on the one site: its styles and script, its media, its case study pages;
+  // so is the sales video's script (../assets/vsl.js)
+  const SHARED = /^\/(assets\/(proof\.(css|js)|vsl\.js)\?v=[a-f0-9]{10}|media\/[a-z0-9/._-]+|case-studies\/[a-z0-9-]+\/)$/;
   const outside = links.filter((u) => u.startsWith("/") && u !== BASE && !u.startsWith(`${BASE}/`) && !/^\/legal(\/|$)/.test(u) && !SHARED.test(u));
   ok(`${label}: every link on this site stays under ${BASE}, /legal or the shared proof`, outside.length === 0, outside.join(", "));
   const shared = links.filter((u) => SHARED.test(u) && !u.startsWith("/case-studies/"));
@@ -54,6 +57,18 @@ for (const v of variants) {
   ok(`${label}: German Aquino's video testimonial`, /<section id="testimonials"/.test(html) && html.includes("/media/testimonials/german-aquino.mp4") && html.includes("German Aquino"));
   ok(`${label}: the proof sits after the service and before what we won't do`, html.indexOf('id="service"') < html.indexOf('id="results"') && html.indexOf('id="testimonials"') < html.indexOf('id="honest"'));
   ok(`${label}: the proof script, after the page's own`, /<script src="\/assets\/proof\.js\?v=[a-f0-9]{10}" defer><\/script>/.test(html));
+  // The sales video (site.vsl): its own section right after the Gap Report section, the owner's line above it, and no
+  // player or poster in the HTML (the shared script brings them when the visitor gets there) except without JavaScript
+  if (SITE.vsl && SITE.vsl.type === "mux" && SITE.vsl.placement === "report") {
+    const sec = (html.match(/<section class="proof sec vsl-sec" id="vsl"[\s\S]*?<\/section>/) || [""])[0];
+    const next = (html.slice(html.indexOf('<section class="proof sec" id="report"')).match(/<\/section>\s*(<section[^>]*>)/) || [])[1] || "";
+    ok(`${label}: the sales video, right after the Gap Report section`, next.includes('id="vsl"') && html.indexOf('id="vsl"') < html.indexOf('id="leaks"'), next);
+    ok(`${label}: the owner's line above the video`, unescape((sec.match(/<h2 class="vsl-line" id="vsl-h">([\s\S]*?)<\/h2>/) || [])[1] || "") === COPY.vsl.line);
+    ok(`${label}: the video from site.vsl, brought in by the shared script`, sec.includes(`data-vsl="${SITE.vsl.playbackId}"`) && /<script src="\/assets\/vsl\.js\?v=[a-f0-9]{10}" defer><\/script>/.test(html));
+    const noscript = unescape((sec.match(/<noscript><iframe src="([^"]+)"/) || [])[1] || "");
+    ok(`${label}: nothing from Mux in the HTML but the player for visitors without JavaScript`, (sec.match(/<iframe/g) || []).length === 1 && noscript.startsWith("https://player.mux.com/") && !/<img/.test(sec));
+    ok(`${label}: the video with Mux Data and its cookies off`, /[?&]disable-mux-data=true(&|$)/.test(noscript) && /[?&]disable-cookies=true(&|$)/.test(noscript), noscript);
+  }
   const legal = [...new Set(links.filter((u) => /^\/legal(\/|$)/.test(u)).map((u) => u.split("#")[0]))];
   const noPage = legal.filter((u) => !existsSync(path.join(REPO, u, "index.html")));
   ok(`${label}: every /legal link is a built legal page (${legal.length})`, legal.length >= 7 && noPage.length === 0, noPage.join(", "));

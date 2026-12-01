@@ -156,6 +156,12 @@
     "checksNote": "The search and the date are printed on the report, so you can check it yourself.",
     "cta": "Start my free Gap Report"
   },
+  "vsl": {
+    "_note": "The sales video's section after the Gap Report section (site.vsl, placement \"report\"). line is the owner's, from the video script's placement notes. title names the player for screen readers. sound is the button over the video while it plays muted.",
+    "line": "Want it handled? Here's how it works, price included.",
+    "title": "Rempo video, {length}: how it works, price included",
+    "sound": "Tap for sound"
+  },
   "leaks": {
     "eyebrow": "Where reviews leak",
     "h2": "Every review waits on someone remembering.",

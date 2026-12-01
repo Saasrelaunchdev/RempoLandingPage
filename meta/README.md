@@ -112,7 +112,7 @@ Supabase needs nothing new: the Meta leads go to the same `public.leads` table t
 | Privacy notice | Done: `/legal/privacy` and the other legal pages (`../legal-src/`) | `site.privacyUrl`, `site.legal` |
 | Company line and postal address | Footer shows Rempo; emails carry no address (CAN-SPAM needs one) | `site.company`, `site.postalAddress`, and `legalName`, `address` in `../legal-src/settings.mjs` |
 | The founder's face and name | The founder section is hidden | `site.founder` |
-| The video | Hidden | `site.vsl` |
+| The video | Done (2026-12-01): the Mux VSL in its own section after the Gap Report section, the owner's line above it, loaded only when the visitor reaches it, muted with "Tap for sound", Mux Data and its cookies off (`../assets/vsl.js`). Chapters live on the Mux asset (`../media/vsl/rempo-vsl-chapters.json`); the branded poster goes in `../media/vsl/rempo-vsl-poster.jpg` | `site.vsl` |
 | Who calls, and in which windows | Morning, midday, afternoon, in the visitor's time | `content/survey.mjs`, `booking` |
 | The pixel and the Conversions API | No tracking | `site.metaPixelId`; `META_PIXEL_ID`, `META_CAPI_TOKEN` |
 | Prospect emails | Off | `PROSPECT_EMAIL_FROM` |
