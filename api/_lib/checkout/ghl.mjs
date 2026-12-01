@@ -1,17 +1,19 @@
 // The handoff to the founder's GoHighLevel: when a buyer pays, the Stripe webhook creates or updates them as a contact in
-// the founder's sub-account and adds the tag the founder's onboarding workflow starts on. What happens after that tag
-// (the welcome, the onboarding form, the call) is built in GoHighLevel by the founder, not here.
+// the founder's sub-account, with the paid tag and a note holding the order. The onboarding email with the setup link is
+// sent by the site itself (onboarding.mjs); a GoHighLevel workflow on the paid tag is optional (reminders, the call),
+// and what it does is built in GoHighLevel by the founder, not here.
 //
 // Settings, Vercel environment variables:
 //   GHL_TOKEN          a Private Integration Token of the founder's sub-account (pit-...), with contacts write access
 //   GHL_LOCATION_ID    that sub-account's id (Settings > Business Profile, or the address bar: /location/<id>/)
-//   GHL_PAID_TAG       optional, default "rempo-paid": the tag added when someone pays. The founder's workflow starts on it
+//   GHL_PAID_TAG       optional, default "rempo-paid": the tag added when someone pays. A workflow of the founder's can start on it
 //   GHL_ABANDONED_TAG  optional, default "rempo-checkout-abandoned": added when a checkout expires unpaid, only for people
 //                      who agreed to email
 //   GHL_CUSTOM_FIELDS  optional, JSON: which contact custom fields to fill, detail -> field id, for example
 //                      {"plan":"aBc123","recovery_url":"dEf456"}. Details: plan, billing, profiles, business, amount_paid,
 //                      stripe_customer_id, checkout_id, recovery_url
 import { formatMoney } from "../../../assets/checkout-shared.mjs";
+import { LANDING } from "./purchase.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
 const API = "https://services.leadconnectorhq.com";
@@ -116,15 +118,22 @@ export async function ghlPing(cfg) {
 const yes = (b) => (b ? "yes" : "no");
 const money = (p) => (Number.isFinite(p.amountTotal) ? formatMoney(p.amountTotal, p.currency) : "");
 
-// The tags of a purchase: the paid tag the founder's workflow starts on, then the plan, billing, profiles and consents.
-// A purchase made with Stripe's test keys also gets rempo-test-mode, so test buyers are easy to filter out.
+// The tags of a purchase: the paid tag the founder's workflows start on, then the plan, billing, profiles, the page the
+// buyer came from (rempo-from-landing-page or rempo-from-meta-page) and the consents. A purchase made with Stripe's test
+// keys also gets rempo-test-mode, so test buyers are easy to filter out.
 export function purchaseTags(cfg, p) {
   return [cfg.paidTag, p.plan && `rempo-plan-${p.plan}`, p.billing && `rempo-billing-${p.billing}`, `rempo-profiles-${p.profiles || 1}`,
-    p.bump && "rempo-addon-bought", p.consentEmail && "rempo-email-ok", p.consentPhone && "rempo-texts-ok", !p.livemode && "rempo-test-mode"].filter(Boolean);
+    p.landing && `rempo-from-${p.landing}`, p.bump && "rempo-addon-bought", p.consentEmail && "rempo-email-ok", p.consentPhone && "rempo-texts-ok",
+    !p.livemode && "rempo-test-mode"].filter(Boolean);
+}
+
+// "Came from: the Meta ads page (/customers); utm_source=facebook, ..."
+function cameFrom(p) {
+  const from = [LANDING[p.landing], Object.entries(p.utm || {}).map(([k, v]) => `${k}=${v}`).join(", ")].filter(Boolean).join("; ");
+  return from ? `Came from: ${from}` : "";
 }
 
 export function purchaseNote(p) {
-  const utm = Object.entries(p.utm || {}).map(([k, v]) => `${k}=${v}`).join(", ");
   return [
     `Paid on rempo.io: ${p.planLabel}${p.billing && p.billing !== "once" ? `, ${p.billing}` : ""}${p.billing !== "once" ? `, ${p.profiles} Google profile${p.profiles > 1 ? "s" : ""}` : ""}`,
     `Business: ${p.business || "(not given)"}`,
@@ -132,7 +141,7 @@ export function purchaseNote(p) {
     `Answers: who runs it = ${p.answers.runs || "?"}; software records every job = ${p.answers.software || "?"}`,
     `Consent: email ${yes(p.consentEmail)}, texts ${yes(p.consentPhone)}${p.noticeVersion ? ` (notice ${p.noticeVersion})` : ""}; Terms accepted at checkout: ${yes(p.termsAccepted)}`,
     `Stripe: customer ${p.customerId || "?"}${p.subscriptionId ? `, subscription ${p.subscriptionId}` : ""}, checkout ${p.sessionId}${p.livemode ? "" : " (TEST MODE)"}`,
-    utm ? `Came from: ${utm}` : ""
+    cameFrom(p)
   ].filter(Boolean).join("\n");
 }
 
@@ -157,11 +166,12 @@ export async function handOffAbandoned(cfg, p) {
   const c = await upsertContact(cfg, { firstName: p.firstName, email: p.email, phone: p.phone, business: p.business,
     fields: { recovery_url: p.recoveryUrl, plan: p.planLabel, business: p.business } });
   if (c.tags.includes(cfg.paidTag)) return { contactId: c.id, skipped: "already paid" };
-  await addTags(cfg, c.id, [cfg.abandonedTag]);
+  await addTags(cfg, c.id, [cfg.abandonedTag, p.landing && `rempo-from-${p.landing}`].filter(Boolean));
   await addNote(cfg, c.id, [
     `Started a checkout on rempo.io and did not finish it: ${p.planLabel}${p.billing && p.billing !== "once" ? `, ${p.billing}` : ""}`,
     p.recoveryUrl ? `Their checkout, ready to finish (valid 30 days): ${p.recoveryUrl}` : "",
-    `Business: ${p.business || "(not given)"}. Agreed to email: yes${p.livemode ? "" : ". TEST MODE"}`
+    `Business: ${p.business || "(not given)"}. Agreed to email: yes${p.livemode ? "" : ". TEST MODE"}`,
+    cameFrom(p)
   ].filter(Boolean).join("\n"));
   return { contactId: c.id };
 }

@@ -53,9 +53,14 @@ export default {
   // Change it only on counsel's advice. The notice shows only when a pixel or Clarity id is set.
   trackingConsent: "opt-in",
 
-  // Where "Rather skip the call? Get started" goes once the offer is decided: a Stripe Payment Link or the checkout.
-  // It carries the campaign and the visit id. Until then the page shows no checkout link anywhere.
-  checkoutUrl: null,
+  // Where "Rather skip the call? Get started" goes: the checkout on /start, the same one the landing page's Get started
+  // opens, so a buyer from this page gets the same Stripe checkout, thank-you page and onboarding email. It carries the
+  // campaign and the visit id; /start fills in the name, business, email and phone the Gap Check already has. The link
+  // shows only once checkoutCheck (/api/checkout) says the checkout is open (the prices in Stripe, CHECKOUT_OPEN=true
+  // in Vercel); until then the page shows no checkout link anywhere. A Stripe Payment Link works too, with
+  // checkoutCheck: null (it then gets the email in the link, as prefilled_email).
+  checkoutUrl: "/start",
+  checkoutCheck: "/api/checkout",
 
   // The offer. Undecided in the GTM (dashboards 06, 09, 12 are PLANNED), so the page states no price or terms.
   // When decided: set decided: true and line to the exact words the founder approved (for example the GTM's planned

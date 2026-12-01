@@ -3,7 +3,8 @@
 //   GET                     the plans on sale and their prices, read from Stripe by lookup key: what /start shows.
 //                           A plan whose prices are not in Stripe is not on sale; its buyers are sent to the call.
 //   GET ?session_id=cs_...  what the thank-you page (/start/welcome) shows: whether the payment went through, the buyer's
-//                           first name and email, and the founder's onboarding link with their details filled in
+//                           first name and email, the founder's onboarding link with their details filled in, and
+//                           whether the site emails that link to them too (the Stripe webhook does)
 //   GET ?health=1           what this deployment sees and what to fix: names and true or false, never a value
 //   POST                    the buyer's answers and details from /start: stored as the lead "checkout-start" (best
 //                           effort), then a Stripe Checkout Session is opened. Answers { url } for the browser to go to.
@@ -17,12 +18,14 @@ import { notifyConfig } from "./_lib/lead-notify.mjs";
 import { PLANS, SETTINGS, SOURCE, checkoutOpenFlag } from "./_lib/checkout/config.mjs";
 import { stripeConfig, stripe, stripeError, loadCatalog, publicPlan, sessionParams } from "./_lib/checkout/stripe.mjs";
 import { ghlConfig, ghlPing, ghlNotConnected, e164 } from "./_lib/checkout/ghl.mjs";
-import { storeConfig, storeHealth, storeNotConnected } from "./_lib/checkout/store.mjs";
+import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_lib/checkout/store.mjs";
+import { onboardingLink, onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
 import { routeFor } from "../assets/checkout-shared.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
 const VARS = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_AUTOMATIC_TAX", "CHECKOUT_OPEN", "SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SECRET_KEY",
-  "GHL_TOKEN", "GHL_LOCATION_ID", "GHL_CUSTOM_FIELDS", "ONBOARDING_URL", "RESEND_API_KEY", "LEAD_NOTIFY_FROM", "LEAD_NOTIFY_TO", "SLACK_WEBHOOK_URL"];
+  "GHL_TOKEN", "GHL_LOCATION_ID", "GHL_CUSTOM_FIELDS", "ONBOARDING_URL", "ONBOARDING_EMAIL", "ONBOARDING_EMAIL_FROM", "RESEND_API_KEY", "LEAD_NOTIFY_FROM",
+  "LEAD_NOTIFY_TO", "SLACK_WEBHOOK_URL"];
 const UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"];
 const COULD_NOT_START = "Checkout could not open. Please try again in a minute, or book a 15-minute call.";
 const CATALOG_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
@@ -73,21 +76,7 @@ async function catalog(res) {
   }
 }
 
-/* ---------- GET ?session_id=: the thank-you page ---------- */
-function onboardingLink(details) {
-  const base = env("ONBOARDING_URL");
-  if (!/^https:\/\/[^\s]+$/i.test(base)) return null;
-  try {
-    const u = new URL(base);
-    for (const [param, key] of Object.entries(SETTINGS.onboardingPrefill)) {
-      const v = details[key];
-      if (v && !u.searchParams.has(param)) u.searchParams.set(param, v);
-    }
-    return u.toString();
-  } catch {
-    return null;
-  }
-}
+/* ---------- GET ?session_id=: the thank-you page (the onboarding link: api/_lib/checkout/onboarding.mjs) ---------- */
 async function summary(res, sessionId) {
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return send(res, 400, { error: "invalid session" });
   const cfg = stripeConfig();
@@ -107,6 +96,7 @@ async function summary(res, sessionId) {
   const paid = s.status === "complete" && (s.payment_status === "paid" || s.payment_status === "no_payment_required");
   const email = String((s.customer_details && s.customer_details.email) || s.customer_email || "");
   const plan = PLANS[m.plan];
+  const onboardingUrl = paid ? onboardingLink({ firstName: m.first_name, email, phone: e164(m.phone), business: m.business }) : null;
   return send(res, 200, {
     paid,
     processing: s.status === "complete" && !paid,
@@ -116,7 +106,9 @@ async function summary(res, sessionId) {
     email,
     plan: plan ? plan.label : "",
     test: !s.livemode,
-    onboardingUrl: paid ? onboardingLink({ firstName: m.first_name, email, phone: e164(m.phone), business: m.business }) : null,
+    onboardingUrl,
+    // The Stripe webhook emails the same link to the buyer, so the page can say it is on its way
+    emailed: Boolean(onboardingUrl && email && onboardingEmailConfig().ok),
     support: SETTINGS.supportEmail
   });
 }
@@ -238,7 +230,11 @@ async function health(req, res) {
   const purchases = { ok: false };
   if (!store.ok) purchases.fix = storeNotConnected(store);
   else {
-    try { purchases.schema = await storeHealth(store); purchases.ok = purchases.schema === "checkout v1"; } catch (e) { purchases.fix = `Supabase: ${String(e && e.message).slice(0, 160)}`; }
+    try {
+      purchases.schema = await storeHealth(store);
+      purchases.ok = purchases.schema === STORE_SCHEMA;
+      if (!purchases.ok) purchases.fix = `Run checkout/checkout.sql again in Supabase (it is safe to run again): this project has ${purchases.schema}, the site needs ${STORE_SCHEMA}`;
+    } catch (e) { purchases.fix = `Supabase: ${String(e && e.message).slice(0, 160)}`; }
   }
 
   const gohighlevel = { ok: false, paidTag: ghl.paidTag, abandonedTag: ghl.abandonedTag, customFields: Object.keys(ghl.fields) };
@@ -256,9 +252,16 @@ async function health(req, res) {
   const onboarding = { ok: /^https:\/\/[^\s]+$/i.test(url), ...(url ? {} : { fix: "Set ONBOARDING_URL to the founder's GoHighLevel onboarding link (https://...)" }) };
   if (url && !onboarding.ok) onboarding.fix = "ONBOARDING_URL must be a full https:// address";
 
+  // The buyer's onboarding email (the setup link), sent by the Stripe webhook through Resend
+  const mail = onboardingEmailConfig();
+  const onboardingEmail = { on: mail.on, ok: mail.ok, ...(mail.sender ? { sender: mail.sender } : {}) };
+  if (!mail.ok) onboardingEmail[mail.on ? "fix" : "note"] = onboardingEmailNotReady(mail);
+  else onboardingEmail.check = "The sender's domain must be verified in Resend (Domains): a test purchase shows whether the email arrives";
+
   const notices = { email: Boolean(n.email), slack: Boolean(n.slack) };
   const leadsOut = { ok: leads.ok, ...(leads.ok ? {} : { fix: notConnected(leads) }) };
   const placeholders = [SETTINGS.guarantee ? null : "guarantee: no guarantee line yet (api/_lib/checkout/config.mjs)"].filter(Boolean);
-  const ready = Boolean(stripeOut.ok && stripeOut.webhookSecret && stripeOut.plansOnSale && stripeOut.plansOnSale.length && purchases.ok && gohighlevel.ok && onboarding.ok);
-  send(res, 200, { ready, open, stripe: stripeOut, purchases, gohighlevel, onboarding, leads: leadsOut, notices, placeholders, deployment: deployment(), vars });
+  const ready = Boolean(stripeOut.ok && stripeOut.webhookSecret && stripeOut.plansOnSale && stripeOut.plansOnSale.length && purchases.ok && gohighlevel.ok && onboarding.ok
+    && (onboardingEmail.ok || !onboardingEmail.on));
+  send(res, 200, { ready, open, stripe: stripeOut, purchases, gohighlevel, onboarding, onboardingEmail, leads: leadsOut, notices, placeholders, deployment: deployment(), vars });
 }

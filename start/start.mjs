@@ -24,6 +24,15 @@ const visit = (() => {
 const utm = { ...(store.get("st-utm") || {}) };
 for (const k of UTM) { const v = params.get(k); if (v) utm[k] = v.slice(0, 200); }
 store.set("st-utm", utm);
+// The page that sent the buyer here (the landing page or the Meta ads page, both on this site), kept for the visit: a
+// buyer back from Stripe's Back link arrives from Stripe, not from that page. The purchase says where it came from.
+const from = (() => {
+  try {
+    const u = new URL(document.referrer);
+    if (u.origin === location.origin && !/^\/start(\/|$)/.test(u.pathname)) store.set("st-from", u.href.slice(0, 300));
+  } catch { /* no referrer */ }
+  return store.get("st-from") || "";
+})();
 
 const form = $("#st-form");
 const WHY = {
@@ -116,6 +125,18 @@ function saveForm() {
   s.consentEmail = $("#f-cemail").checked; s.consentPhone = $("#f-cphone").checked;
   store.set("st-form", s);
 }
+// A visitor who did the Gap Check on the Meta ads page already gave their first name, business and email there, and
+// their phone when they booked the call (the same tab keeps that page's rm-gc). They fill the boxes still empty.
+function prefillFromGapCheck() {
+  const gc = store.get("rm-gc") || {};
+  const sent = gc.sent || {}, call = gc.call || {};
+  const given = { firstName: sent.firstName, business: sent.company, email: sent.email, phone: call.phone };
+  for (const [f, v] of Object.entries(given)) {
+    const box = form.elements[f];
+    if (box && !box.value && typeof v === "string" && v.trim()) box.value = v.trim().slice(0, 254);
+  }
+}
+
 function restoreForm() {
   const s = store.get("st-form");
   if (!s) return;
@@ -154,7 +175,7 @@ async function send(e) {
   $("#e-send").textContent = "";
   const body = { answers: answers(), billing: picked("billing") || "monthly", firstName: $("#f-name").value, business: $("#f-business").value,
     email: $("#f-email").value, phone: $("#f-phone").value, consentEmail: $("#f-cemail").checked, consentPhone: $("#f-cphone").checked,
-    website: $("#f-web").value, visit, utm, noticeVersion: NOTICE_VERSION, page: document.referrer ? document.referrer.slice(0, 300) : "" };
+    website: $("#f-web").value, visit, utm, noticeVersion: NOTICE_VERSION, page: from || (document.referrer ? document.referrer.slice(0, 300) : "") };
   try {
     const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
@@ -185,6 +206,7 @@ async function start() {
   show($("#st-loading"), false);
   if (!catalog || !catalog.open || !catalog.plans || !Object.keys(catalog.plans).length) { show($("#st-closed"), true); return; }
   restoreForm();
+  prefillFromGapCheck();
   show(form, true);
   form.addEventListener("change", (e) => { if (e.target.name === "billing" && current && current.to === "plan") { renderPlan(); saveForm(); } else route(); });
   form.addEventListener("input", (e) => { if (FIELDS.includes(e.target.name)) { setErr(e.target.name, ""); saveForm(); } });

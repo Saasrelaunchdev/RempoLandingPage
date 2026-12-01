@@ -150,6 +150,9 @@ let cardVisible = true, finalVisible = false;
 const ctaSeen = new Set();
 let state = Object.assign({ step: 0, answers: {}, sent: null, call: null, emailOnly: false, started: false, seen: [] }, store.get("rm-gc"));
 const save = () => store.set("rm-gc", { step: state.step, answers: state.answers, sent: state.sent, call: state.call, emailOnly: state.emailOnly, started: state.started, seen: state.seen });
+// The checkout link ("Rather skip the call? Get started"): a link with no check (a Stripe Payment Link) is always on;
+// /start shows once /api/checkout (SITE.checkoutCheck) says the checkout is open, asked the first time the link could show
+let checkoutOpen = Boolean(SITE.checkoutUrl) && !SITE.checkoutCheck, checkoutAsked = false;
 
 function setProgress(i, done) {
   if (counter) counter.textContent = done ? UI.check.done : fill(UI.check.progress, { n: i + 1, total: N });
@@ -475,14 +478,38 @@ function calendarHref(day, win) {
 }
 
 function checkoutHref() {
-  if (!SITE.checkoutUrl) return "";
+  if (!SITE.checkoutUrl || !checkoutOpen) return "";
   try {
-    const u = new URL(SITE.checkoutUrl);
+    const u = new URL(SITE.checkoutUrl, location.href);
     u.searchParams.set("client_reference_id", visit);
-    if (state.sent && state.sent.email) u.searchParams.set("prefilled_email", state.sent.email);
-    ATTR.forEach((k) => { if (attr[k] && k.startsWith("utm_")) u.searchParams.set(k, attr[k]); });
+    // A Payment Link on Stripe's site takes the email in the link; /start, on this site, reads the Gap Check's details
+    // from the visit itself, so no email goes into the address
+    if (u.origin !== location.origin && state.sent && state.sent.email) u.searchParams.set("prefilled_email", state.sent.email);
+    ATTR.forEach((k) => { if (attr[k] && (k.startsWith("utm_") || k === "fbclid")) u.searchParams.set(k, attr[k]); });
     return u.toString();
   } catch (e) { return ""; }
+}
+const checkoutLink = (co) => `<a class="link-btn" data-checkout href="${esc(co)}">${esc(UI.result.checkout)}${icon("i-arrow")}</a>`;
+function bindCheckout(el) {
+  const ck = $("[data-checkout]", el);
+  if (ck) ck.addEventListener("click", () => track("InitiateCheckout", { content_name: "Rempo" }));
+}
+// Asks /api/checkout once whether the checkout is open, then adds the link to the booked step on screen
+function askCheckout() {
+  if (checkoutOpen || checkoutAsked || !SITE.checkoutUrl || !SITE.checkoutCheck) return;
+  checkoutAsked = true;
+  fetch(SITE.checkoutCheck, { headers: { accept: "application/json" } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || d.open !== true) return;
+      checkoutOpen = true;
+      const done = $(".book-wrap .done", resultEl);
+      const co = state.call && !evaluate(SURVEY, state.answers).callOnly ? checkoutHref() : "";
+      if (!done || !co || $("[data-checkout]", done)) return;
+      done.insertAdjacentHTML("beforeend", checkoutLink(co));
+      bindCheckout(done);
+    })
+    .catch(() => { /* no link */ });
 }
 
 function videoHtml() {
@@ -511,10 +538,10 @@ function renderBooked(fresh) {
       ${cal ? `<a class="btn btn-line" href="${cal}" download="rempo-call.ics">${icon("i-calendar")}${esc(R.calendar)}</a>` : ""}
       ${videoHtml()}
       <div class="heads"><b>${esc(R.headsUpTitle)}</b><p>${esc(R.headsUp)}</p><p>${esc(R.bring)}</p></div>
-      ${co ? `<a class="link-btn" data-checkout href="${esc(co)}">${esc(R.checkout)}${icon("i-arrow")}</a>` : ""}
+      ${co ? checkoutLink(co) : ""}
     </div>`;
-  const ck = $("[data-checkout]", wrap);
-  if (ck) ck.addEventListener("click", () => track("InitiateCheckout", { content_name: "Rempo" }));
+  bindCheckout(wrap);
+  if (!ev.callOnly) askCheckout();
   if (fresh) { bringIntoView($(".done", wrap)); $(".done-t", wrap).focus({ preventScroll: true }); }
   syncSticky();
 }
