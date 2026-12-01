@@ -136,16 +136,11 @@ test("2026-11-12: the Meta ads page (/customers) shows the real case studies and
   }
 });
 
-test("2026-11-13: the hero picture opens the story film (male voiceover, captions), and phones get a link to it", () => {
-  const html = read("index.html");
-  has(html, /<figure class="hero-vis" id="hero-film"[^>]*\bdata-vt="film"/, "index.html: the hero picture no longer opens the story film");
-  has(html, /<button class="hero-film"[^>]*\bdata-vt-open/, "index.html: the hero's play button is gone");
-  has(html, /data-vt-for="hero-film"/, "index.html: the phone's \"Watch the story\" link is gone");
+test("2026-11-13: the story film (male voiceover, captions) stays in the repository; since 2026-12-01, at the owner's request, the hero opens the VSL instead", () => {
   for (const f of ["rempo-story.mp4", "rempo-story.webm", "rempo-story.en.vtt", "rempo-story-poster.webp"]) {
     assert.ok(existsSync(ROOT + "media/hero-video/" + f), `media/hero-video/${f} is missing`);
-    assert.ok(html.includes("/media/hero-video/" + f), `index.html no longer points at media/hero-video/${f}`);
   }
-  has(read("assets/proof.js"), /const initFilm = /, "assets/proof.js no longer opens the hero's film");
+  has(read("assets/proof.js"), /const initFilm = /, "assets/proof.js can no longer open a film");
   assert.ok(existsSync(ROOT + "hero-video/script.json"), "hero-video/ (the film's sources) is missing");
 });
 
@@ -212,10 +207,27 @@ test("2026-12-01: the sales video (Mux) plays under the landing page's Get start
     has(page, /<script src="\/assets\/vsl\.js\?v=[a-f0-9]{10}" defer><\/script>/, `${p} no longer loads assets/vsl.js`);
   }
   const js = read("assets/vsl.js");
-  for (const [re, what] of [[/q\.set\("autoplay", "true"\); q\.set\("muted", "true"\);/, "autoplay muted"], [/q\.set\("disable-mux-data", "true"\)/, "Mux Data off"],
-    [/q\.set\("disable-cookies", "true"\)/, "no cookies"], [/v\.send\("unmute"\)/, "tap for sound"], [/intersectionRatio >= 0\.4\) mount\(/, "loading only when the visitor reaches it"]]) {
+  for (const [re, what] of [[/playerFrame\(el, \{ autoplay: !quiet, muted: !quiet \}\)/, "autoplay muted"], [/q\.set\("disable-mux-data", "true"\)/, "Mux Data off"],
+    [/q\.set\("disable-cookies", "true"\)/, "no cookies"], [/v\.send\("unmute"\)/, "tap for sound"], [/intersectionRatio >= 0\.4 && [^)]*\)\) mount\(/, "loading only when the visitor reaches it"]]) {
     has(js, re, `assets/vsl.js: ${what} is gone`);
   }
   const chapters = JSON.parse(read("media/vsl/rempo-vsl-chapters.json"));
   assert.equal(chapters.length, 12, "media/vsl/rempo-vsl-chapters.json no longer holds the owner's 12 chapters");
+});
+
+test("2026-12-01: the VSL is the site's primary video: the hero keeps its animated picture, and a click on it, or the phone's link, opens the VSL with the founder's face on the badge", async () => {
+  const V = (await import("../../meta/content/site.mjs")).default.vsl;
+  const html = read("index.html");
+  const hero = (html.match(/<section id="hero"[\s\S]*?<\/section>/) || [""])[0];
+  assert.ok(hero.includes(`<figure class="hero-vis" id="hero-vsl" data-anim data-vsl-dialog="${V.playbackId}" data-vsl-poster="${V.poster.replace(/&/g, "&amp;")}"`),
+    "index.html: the hero picture no longer opens the VSL from site.vsl (meta/content/site.mjs), with the same poster");
+  has(hero, /<div class="scene sc-street tilt">/, "index.html: the hero's animated street is gone, but the owner keeps it as the hero picture");
+  has(hero, /<button class="hero-film" type="button" data-vsl-open [^>]*>\s*<span class="hero-play"[^>]*><span class="hero-face"><img src="\/media\/vsl\/rempo-vsl-founder\.webp"/,
+    "index.html: the hero's button no longer opens the VSL with the founder's face on its badge");
+  has(hero, /<button type="button" data-vsl-for="hero-vsl"[^>]*><span class="hero-face"><img src="\/media\/vsl\/rempo-vsl-founder\.webp"/, "index.html: the phone's link to the VSL is gone");
+  hasNot(hero, /data-vt="film"|data-vt-for=|\/media\/hero-video\//, "index.html: the hero opens the story film again, but the owner made the VSL its video");
+  assert.ok(existsSync(ROOT + "media/vsl/rempo-vsl-founder.webp"), "media/vsl/rempo-vsl-founder.webp (the founder's face) is missing");
+  const js = read("assets/vsl.js");
+  has(js, /querySelectorAll\("\[data-vsl-dialog\]"\)/, "assets/vsl.js no longer opens the VSL in the video dialog");
+  has(js, /playerFrame\(src, \{ autoplay: true, muted: false \}\)/, "assets/vsl.js: the VSL no longer plays with sound when the visitor opens it");
 });

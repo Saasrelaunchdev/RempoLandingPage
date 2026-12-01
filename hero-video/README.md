@@ -1,8 +1,10 @@
 # The hero's story film
 
-A 1:53 animated film behind the landing page's hero picture: **"Your reputation, as good as your work."** A click on
-the hero picture (or, on a phone, the "Watch the story" link) opens it with sound and captions in the page's video
-dialog (`assets/proof.js`, the same player as the video testimonials). Nothing loads before that click.
+A 1:53 animated film: **"Your reputation, as good as your work."** Until 2026-12-01 a click on the landing page's hero
+picture (or, on a phone, the "Watch the story" link) opened it with sound and captions in the page's video dialog
+(`assets/proof.js`, the same player as the video testimonials). At the owner's request the hero now opens the VSL, the
+founder's video (`assets/vsl.js`), and the film is no longer on the page. It stays here and in `media/hero-video/`;
+to show it again, give a `[data-vt="film"]` figure its sources, as the hero had (see the commit that added it, c838fe2).
 
 The story, for an HVAC or plumbing owner:
 
