@@ -47,6 +47,17 @@ const stubCalls = async () => (await fetch(`${BASE}/__stub`)).json();
 const clearStub = () => fetch(`${BASE}/__stub`, { method: "DELETE" });
 
 const browser = await chromium.launch();
+// The sales video's player and poster come from Mux (player.mux.com, image.mux.com, its stream hosts): answered here with
+// an empty page and a blank picture, so the check runs the same with or without a network (the video itself:
+// ../../tests/e2e/vsl.e2e.mjs)
+const MUX = /^https:\/\/[a-z0-9.-]*\bmux\.com\//;
+const newContext = async (opts) => {
+  const ctx = await browser.newContext(opts);
+  await ctx.route(MUX, (route) => route.fulfill(route.request().resourceType() === "image"
+    ? { status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' }
+    : { status: 200, contentType: "text/html", body: "<!doctype html><title>player</title>" }));
+  return ctx;
+};
 // A stand-in for the Meta pixel: records every fbq call (the real one is not loaded without site.metaPixelId)
 const FBQ = () => { window.__fbq = []; window.fbq = (...a) => window.__fbq.push(a); };
 // The visitor allowed advertising tools (in the cookie notice or on /legal/privacy-choices): the pixel may hear events
@@ -85,7 +96,7 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
 /* ============ Phone: the qualified owner, end to end ============ */
 {
   await clearStub();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const ctx = await newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -204,7 +215,7 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
 
 /* ============ Phone: the sticky bar opens the Gap Check as a sheet, and gives the card back ============ */
 {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const ctx = await newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   await page.addInitScript(FBQ);
   await page.goto(`${PAGES}/replies`, { waitUntil: "networkidle" });
@@ -231,7 +242,7 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
 /* ============ PC: an owner on paper. The call-only route, and Meta hears nothing ============ */
 {
   await clearStub();
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -274,7 +285,7 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
 
 /* ============ Keyboard only ============ */
 {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(`${PAGES}/request`, { waitUntil: "networkidle" });
   ok("/request: its own headline", (await page.locator("h1").textContent()).includes("what your customer sees"));
@@ -310,7 +321,7 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
   const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.textContent.trim());
 
   // Phone: an iPhone 13's visible area (390 x 664 once the browser's bars are counted)
-  const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+  const phone = await newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
   const pp = await phone.newPage();
   for (const v of variants) {
     const label = v.slug ? `/${v.slug}` : "/";
@@ -350,7 +361,7 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
   await phone.close();
 
   // PC: the words, the phone and the motion as they were
-  const pc = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const pc = await newContext({ viewport: { width: 1280, height: 900 } });
   const cp = await pc.newPage();
   for (const v of variants) {
     const label = v.slug ? `/${v.slug}` : "/";

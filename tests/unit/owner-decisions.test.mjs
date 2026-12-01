@@ -195,3 +195,27 @@ test("2026-11-18: in the story film, the headlights of your van come on as the p
   assert.ok(on >= 0 && night > on,
     "hero-video/src/story.js: the ringing shot no longer turns your van's headlights on as the phone rings, before its night() call, so they are on from the start of the shot");
 });
+
+test("2026-12-01: the sales video (Mux) plays under the landing page's Get started and after /customers' Gap Report section, muted with a tap for sound, Mux Data off", async () => {
+  const V = (await import("../../meta/content/site.mjs")).default.vsl;
+  assert.ok(V && V.type === "mux" && V.placement === "report" && V.playbackId, "meta/content/site.mjs: site.vsl no longer puts the Mux video after the Gap Report section");
+  const html = read("index.html");
+  const starting = (html.match(/<section id="starting"[\s\S]*?<\/section>/) || [""])[0];
+  has(starting, /data-cta="buy" href="#final">Get started<\/a>[\s\S]*?<div class="vsl" id="vsl">/, "index.html: the video is no longer under Get started in \"Starting is four things, once.\"");
+  has(starting, /<h3 class="vsl-line">The questions owners ask before they sign up, answered\. Price included\. <span class="vsl-len">[\s\S]*?10:27/, "index.html: the owner's line or the length (10:27) above the video is gone");
+  assert.ok(starting.includes(`data-vsl="${V.playbackId}" data-vsl-poster="${V.poster.replace(/&/g, "&amp;")}"`), "index.html: the video or its poster differs from site.vsl in meta/content/site.mjs (keep both the same)");
+  has(html, /<script src="\/assets\/vsl\.js" defer><\/script>/, "index.html no longer loads assets/vsl.js");
+  for (const p of LANDING.filter((x) => x.startsWith("customers/"))) {
+    const page = read(p);
+    has(page, /<section class="proof sec" id="report"[\s\S]*?<\/section>\s*<section class="proof sec vsl-sec" id="vsl"/, `${p}: the video is no longer right after the Gap Report section`);
+    has(page, /<h2 class="vsl-line" id="vsl-h">Want it handled\? Here&#39;s how it works, price included\.<\/h2>/, `${p}: the owner's line above the video is gone`);
+    has(page, /<script src="\/assets\/vsl\.js\?v=[a-f0-9]{10}" defer><\/script>/, `${p} no longer loads assets/vsl.js`);
+  }
+  const js = read("assets/vsl.js");
+  for (const [re, what] of [[/q\.set\("autoplay", "true"\); q\.set\("muted", "true"\);/, "autoplay muted"], [/q\.set\("disable-mux-data", "true"\)/, "Mux Data off"],
+    [/q\.set\("disable-cookies", "true"\)/, "no cookies"], [/v\.send\("unmute"\)/, "tap for sound"], [/intersectionRatio >= 0\.4\) mount\(/, "loading only when the visitor reaches it"]]) {
+    has(js, re, `assets/vsl.js: ${what} is gone`);
+  }
+  const chapters = JSON.parse(read("media/vsl/rempo-vsl-chapters.json"));
+  assert.equal(chapters.length, 12, "media/vsl/rempo-vsl-chapters.json no longer holds the owner's 12 chapters");
+});

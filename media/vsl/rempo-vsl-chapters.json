@@ -1,0 +1,122 @@
+[
+  {
+    "chapter": 1,
+    "start-time": 0,
+    "titles": [
+      {
+        "language": "en",
+        "title": "What is this, and is it for me?"
+      }
+    ]
+  },
+  {
+    "chapter": 2,
+    "start-time": 100,
+    "titles": [
+      {
+        "language": "en",
+        "title": "Does it actually work?"
+      }
+    ]
+  },
+  {
+    "chapter": 3,
+    "start-time": 208,
+    "titles": [
+      {
+        "language": "en",
+        "title": "How does it work, day to day?"
+      }
+    ]
+  },
+  {
+    "chapter": 4,
+    "start-time": 274,
+    "titles": [
+      {
+        "language": "en",
+        "title": "Does it work with my software?"
+      }
+    ]
+  },
+  {
+    "chapter": 5,
+    "start-time": 335,
+    "titles": [
+      {
+        "language": "en",
+        "title": "What do I have to do?"
+      }
+    ]
+  },
+  {
+    "chapter": 6,
+    "start-time": 381,
+    "titles": [
+      {
+        "language": "en",
+        "title": "Will it bug my customers? Is it allowed?"
+      }
+    ]
+  },
+  {
+    "chapter": 7,
+    "start-time": 406,
+    "titles": [
+      {
+        "language": "en",
+        "title": "What about bad reviews?"
+      }
+    ]
+  },
+  {
+    "chapter": 8,
+    "start-time": 449,
+    "titles": [
+      {
+        "language": "en",
+        "title": "How fast does it start?"
+      }
+    ]
+  },
+  {
+    "chapter": 9,
+    "start-time": 459,
+    "titles": [
+      {
+        "language": "en",
+        "title": "What does it cost?"
+      }
+    ]
+  },
+  {
+    "chapter": 10,
+    "start-time": 519,
+    "titles": [
+      {
+        "language": "en",
+        "title": "Why not a cheaper tool?"
+      }
+    ]
+  },
+  {
+    "chapter": 11,
+    "start-time": 544,
+    "titles": [
+      {
+        "language": "en",
+        "title": "Is there a contract?"
+      }
+    ]
+  },
+  {
+    "chapter": 12,
+    "start-time": 564,
+    "titles": [
+      {
+        "language": "en",
+        "title": "How do I get started?"
+      }
+    ]
+  }
+]

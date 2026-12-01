@@ -180,7 +180,7 @@ Vercel: the master page's project, with nothing to set up. `node tools/build.mjs
 | Company line (legal name, city) | Footer shows "Rempo · rempo.io" | `site.company` |
 | Meta pixel and Conversions API | No tracking | `site.metaPixelId`; Vercel `META_PIXEL_ID`, `META_CAPI_TOKEN` |
 | The founder's face and name | Founder section hidden | `site.founder` |
-| The video | Hidden | `site.vsl` |
+| The video | Done (2026-12-01): the Mux VSL in its own section after the Gap Report section, the owner's line above it, loaded only when the visitor reaches it, muted with "Tap for sound", Mux Data and its cookies off (`../assets/vsl.js`). Chapters live on the Mux asset (`../media/vsl/rempo-vsl-chapters.json`); the branded poster goes in `../media/vsl/rempo-vsl-poster.jpg` | `site.vsl` |
 | Who calls, and when (call windows, time zone) | Morning, midday, afternoon in the visitor's time | `content/survey.mjs` `booking` |
 | Prospect emails | Off | Vercel `PROSPECT_EMAIL_FROM` |
 
