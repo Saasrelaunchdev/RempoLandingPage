@@ -1,24 +1,32 @@
 # Checkout: Rempo's self-serve purchase
 
-A buyer answers three questions on `/start`, sees their plan and its price, pays in Stripe's checkout, lands on
-`/start/welcome` with the founder's onboarding link right there, and within seconds is a tagged contact in the founder's
-GoHighLevel, which starts the founder's onboarding workflow. What happens in GoHighLevel after that tag is the founder's.
+A buyer comes from either page: the landing page's "Get started", or the Meta ads page's "Rather skip the call? Get
+started" (after the Gap Check and the call booking; `/start` then fills in the name, business, email and phone the Gap
+Check has). They answer three questions on `/start`, see their plan and its price, pay in Stripe's checkout, and land on
+`/start/welcome` with the founder's onboarding link right there. Within seconds the same link is in their inbox (the
+onboarding email, sent by the site through Resend) and they are a tagged contact in the founder's GoHighLevel. What
+happens in GoHighLevel after that (reminders, the call) is the founder's; no workflow is needed for the email.
 
 ```
+landing page "Get started" ─┐
+Meta ads page "Get started" ─┴─▶ /start (once /api/checkout says open; until then the call form, or no link)
 /start ──POST──▶ /api/checkout ──▶ Supabase: the lead "checkout-start" (best effort)
                        └──▶ Stripe: a Checkout Session (prices read from Stripe by lookup key) ──▶ the buyer pays
 Stripe ──redirect──▶ /start/welcome ──▶ /api/checkout?session_id=... ──▶ "You're in" + the onboarding link, filled in
 Stripe ──webhook──▶ /api/stripe-webhook ──▶ Supabase: public.purchases (once per session)
-                       ├──▶ GoHighLevel: contact upserted, tag rempo-paid (+ plan tags), a note with the order
-                       └──▶ the team: email (Resend) and Slack
+                       ├──▶ the buyer: the onboarding email with the same link (Resend, once per purchase)
+                       ├──▶ GoHighLevel: contact upserted, tag rempo-paid (+ plan tags, rempo-from-<page>), a note
+                       └──▶ the team: email (Resend) and Slack, saying whether the onboarding email went out
 An unpaid checkout expires after an hour: if the buyer agreed to email, GoHighLevel gets the contact with the tag
 rempo-checkout-abandoned and Stripe's recovery link, for the founder's follow-up.
 Health report: https://<the-site>/api/checkout?health=1
 ```
 
 **Closed until it is opened.** With a live Stripe key, no checkout opens until `CHECKOUT_OPEN=true`. With a test key it
-always works, so the whole path can be tried with Stripe's test cards. The landing page's "Get started" buttons keep
-opening the call form until they are switched to `/start` (see "Go live").
+always works, so the whole path can be tried with Stripe's test cards. Both pages ask `/api/checkout` whether the
+checkout is open and switch by themselves: until it is, the landing page's "Get started" opens the call form and the
+Meta ads page shows no checkout link; within a minute of it opening (the answer is cached for 60 seconds), both send
+buyers to `/start`. A preview deployment with a test key is open, so its pages show the checkout for testing.
 
 ## What is settled, and what the business gives
 
@@ -28,6 +36,8 @@ opening the call form until they are switched to `/start` (see "Go live").
 |---|---|---|
 | The line under each plan's name, and what each plan includes | `PLANS` in `api/_lib/checkout/config.mjs` | Written, in the landing page's words, within the claim rules |
 | The page words: headline, questions, hints, plan screen, call messages, thank-you page | `start/index.html`, `start/welcome/index.html`, `start/start.mjs` | Written |
+| The onboarding email: subject, words, the Start my setup button, what each plan's setup asks for | `api/_lib/checkout/onboarding.mjs`, `PLANS[...].setupAsk` | Written, in the thank-you page's words |
+| Which page a buyer came from | GoHighLevel tags `rempo-from-landing-page`, `rempo-from-meta-page`; the order note; the team's notice; `purchases.metadata` | Recorded for every purchase |
 | The renewal terms by the pay button and in Stripe's checkout | `assets/checkout-shared.mjs` | Built from the prices in Stripe |
 | Setup fee and tune-up: once per order, setup waived on yearly plans | `SETTINGS` in `api/_lib/checkout/config.mjs` | As in the go-to-market offer |
 | The details that fill the onboarding link | `SETTINGS.onboardingPrefill` | GoHighLevel's standard fields; checked against the form once its link is in |
@@ -52,11 +62,13 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Onboarding link | `ONBOARDING_URL` in Vercel |
 | Sub-account ID | `GHL_LOCATION_ID` in Vercel |
 | Private integration token | `GHL_TOKEN` in Vercel (Sensitive). Never in the spreadsheet or the repository |
-| Onboarding automation on `rempo-paid` | Go-live gate: a test purchase must start it |
+| Resend: the sending domain verified | Go-live gate: the onboarding email reaches buyers only from a verified domain (the one `LEAD_NOTIFY_FROM` uses) |
+| Follow-ups in GoHighLevel on `rempo-paid` (optional) | A workflow of the founder's (a reminder if setup is not started, the call). Not needed for the onboarding email, which the site sends. If the workflow sends its own welcome email, set `ONBOARDING_EMAIL=off` so buyers get one |
 | Unfinished checkout reminder (optional) | `GHL_CUSTOM_FIELDS` in Vercel: `{"recovery_url":"<field id>"}` |
 
 The billing portal link (`billingPortalUrl` in `legal-src/settings.mjs`) comes from Stripe once the customer portal is on.
-Opening checkout: `CHECKOUT_OPEN=true` in Vercel, then "Get started" is pointed at `/start` (see "Go live").
+Opening checkout: `CHECKOUT_OPEN=true` in Vercel and a redeploy. Both pages then send "Get started" to `/start` by
+themselves (see "Go live").
 
 ## Stripe
 
@@ -96,19 +108,34 @@ secret.
 1. **The sub-account that receives buyers** (Rempo's own). Its id is `GHL_LOCATION_ID`.
 2. **A Private Integration** in that sub-account (Settings > Private Integrations), with access to view and edit
    contacts. Its token (`pit-...`) is `GHL_TOKEN`.
-3. **The workflow:** trigger "Contact Tag added: `rempo-paid`", and the first step sends the onboarding email or text
-   with no wait before it. Every purchase also gets `rempo-plan-<plan>`, `rempo-billing-<monthly|annual|once>`,
-   `rempo-profiles-<n>`, and `rempo-email-ok` / `rempo-texts-ok` when the buyer ticked those boxes. Test-mode
-   purchases also get `rempo-test-mode`. A note on the contact holds the whole order.
-4. **Abandoned checkouts** (optional): a workflow on `rempo-checkout-abandoned` that emails the recovery link. For the
+3. **The onboarding link** (`ONBOARDING_URL`): the GoHighLevel form or booking page where setup starts. The site
+   fills in the buyer's first name, email, phone and business (`first_name`, `email`, `phone`, `company_name`), shows
+   it on the thank-you page and emails it to the buyer. **No workflow is needed for that email.**
+4. **Follow-ups (optional):** a workflow on "Contact Tag added: `rempo-paid`" for what comes after the email: a
+   reminder if setup has not started, a text, the call. Every purchase also gets `rempo-plan-<plan>`,
+   `rempo-billing-<monthly|annual|once>`, `rempo-profiles-<n>`, the page the buyer came from (`rempo-from-landing-page`
+   or `rempo-from-meta-page`), and `rempo-email-ok` / `rempo-texts-ok` when the buyer ticked those boxes. Test-mode
+   purchases also get `rempo-test-mode`. A note on the contact holds the whole order. If this workflow sends its own
+   welcome email with the link, set `ONBOARDING_EMAIL=off` in Vercel, so the buyer gets one, not two.
+5. **Abandoned checkouts** (optional): a workflow on `rempo-checkout-abandoned` that emails the recovery link. For the
    email to include the link, create a contact custom field for it and set `GHL_CUSTOM_FIELDS` to
    `{"recovery_url":"<its field id>"}`. End that workflow when `rempo-paid` is added.
 
 ## Supabase
 
 Run `checkout/checkout.sql` once in the same project as the leads (SQL Editor > New query > paste > Run; safe to run
-again). Copy a **secret** key (Project Settings > API Keys > Secret keys, `sb_secret_...`): that is `SUPABASE_SECRET_KEY`.
+again). It is version 2: it also remembers that each buyer's onboarding email went out, so a webhook Stripe sends again
+days later never emails them twice. A project that ran version 1 runs the file again (the health report says so).
+Copy a **secret** key (Project Settings > API Keys > Secret keys, `sb_secret_...`): that is `SUPABASE_SECRET_KEY`.
 Only the two checkout functions use it; the lead forms keep the publishable key.
+
+## Resend (the onboarding email)
+
+The site sends the buyer's onboarding email with the Resend key the lead forms already use (`RESEND_API_KEY`). It goes
+out as "Rempo" from the support address (`SETTINGS.supportEmail`, support@rempo.io) when that address is on the same
+domain as `LEAD_NOTIFY_FROM`, otherwise from the `LEAD_NOTIFY_FROM` address; replies go to the support address.
+`ONBOARDING_EMAIL_FROM` picks another sender. Resend delivers to buyers only from a **verified domain** (Resend >
+Domains). Its test sender, `onboarding@resend.dev`, reaches only the Resend account's own inbox.
 
 ## Vercel: the environment variables
 
@@ -124,21 +151,28 @@ live key on Preview. Mark the secrets **Sensitive**, then redeploy.
 | `GHL_TOKEN` | `pit-...` | yes | yes | yes |
 | `GHL_LOCATION_ID` | the sub-account id | yes | yes | no |
 | `ONBOARDING_URL` | `https://...` the founder's onboarding link | yes | yes | no |
+| `ONBOARDING_EMAIL` | `off` hands the onboarding email to a GoHighLevel workflow | optional | optional | no |
+| `ONBOARDING_EMAIL_FROM` | `Rempo <hello@rempo.io>`, on the verified domain | optional | optional | no |
 | `GHL_CUSTOM_FIELDS` | `{"recovery_url":"<field id>"}` | optional | optional | no |
 | `GHL_PAID_TAG`, `GHL_ABANDONED_TAG` | other tag names | optional | optional | no |
 | `STRIPE_API_VERSION` | pins Stripe's API version | optional | optional | no |
 | `STRIPE_AUTOMATIC_TAX` | `true` adds sales tax at checkout (Stripe Tax set up first) | if the business charges tax | same as Production | no |
 
-Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `RESEND_API_KEY`,
-`LEAD_NOTIFY_FROM`, `LEAD_NOTIFY_TO`, `SLACK_WEBHOOK_URL`.
+Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `RESEND_API_KEY` and
+`LEAD_NOTIFY_FROM` (they also send the onboarding email), `LEAD_NOTIFY_TO`, `SLACK_WEBHOOK_URL`.
 
 ## Try it (test mode)
 
 1. Set the test variables for Preview (or Production while closed), redeploy, open `/api/checkout?health=1`: fix what it lists until `"ready": true`.
-2. Open `/start`, answer, pay with card `4242 4242 4242 4242`, any future date, any CVC.
-3. Expect: the thank-you page with the onboarding link; a contact in GoHighLevel tagged `rempo-paid` and `rempo-test-mode`
-   with the order in a note; a `[TEST]` email and Slack message; a row in Supabase > `purchases`.
-4. Abandoned: open a checkout with the email box ticked and close it. About an hour later the contact gets
+2. On the preview, click "Get started" on the landing page (it goes to `/start`), answer, pay with card
+   `4242 4242 4242 4242`, any future date, any CVC. Use your own email as the buyer's.
+3. Expect: the thank-you page with the onboarding link and the line saying it is on its way; within a minute, the
+   `[TEST]` onboarding email in your inbox with the same link; a contact in GoHighLevel tagged `rempo-paid`,
+   `rempo-from-landing-page` and `rempo-test-mode` with the order in a note; a `[TEST]` email and Slack message for
+   the team saying the onboarding email was sent; a row in Supabase > `purchases`.
+4. The Meta ads page: on the preview's `/customers`, finish the Gap Check and book the call; "Rather skip the call? Get
+   started" takes you to `/start` with your details filled in. Pay the same way: the contact gets `rempo-from-meta-page`.
+5. Abandoned: open a checkout with the email box ticked and close it. About an hour later the contact gets
    `rempo-checkout-abandoned` and the recovery link.
 
 ## Go live
@@ -146,9 +180,10 @@ Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_K
 1. The same prices in live mode, with the same lookup keys; the live webhook endpoint and its secret in Production.
 2. Production gets the live `STRIPE_SECRET_KEY`; the health report says `"ready": true`.
 3. The legal items (placeholders 10 and 11).
-4. `CHECKOUT_OPEN=true` in Production, redeploy.
-5. Tell me "open checkout": I point "Get started" at `/start` on the landing page (`SITE.checkoutUrl` in `index.html`)
-   and the Meta page (`checkoutUrl` in `meta/content/site.mjs`, then its build), and merge it.
+4. `CHECKOUT_OPEN=true` in Production, redeploy. Within a minute both pages send "Get started" to `/start`: the
+   landing page (`SITE.checkoutUrl` and `SITE.checkoutCheck` in `index.html`) and the Meta ads page (`checkoutUrl` and
+   `checkoutCheck` in `meta/content/site.mjs`). Nothing else to change. To close it again, remove `CHECKOUT_OPEN` and
+   redeploy: both pages go back to the call form.
 
 ## If something is off
 
@@ -157,18 +192,21 @@ Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_K
 | `/start` says online checkout opens soon | No key, a live key without `CHECKOUT_OPEN`, or no price with the lookup keys | Open `/api/checkout?health=1` and do what it lists |
 | "Checkout could not open" | Stripe refused the session; the function log says why | Most often: the Terms of service URL is not set in Stripe's public details |
 | Slack and email say NOT IN GOHIGHLEVEL YET | Paid, but GoHighLevel refused or was not reachable; Stripe retries for up to 3 days | Do what the message says (token, location id); the next retry hands the buyer off and sends the all-clear |
-| Supabase NOT SAVED in the purchase email | `SUPABASE_SECRET_KEY` missing, or `checkout.sql` not run | Set the key or run the SQL; the buyer still reached GoHighLevel |
+| Slack and email say ONBOARDING EMAIL NOT SENT | Paid and handed off, but the buyer's onboarding email failed; the notice says why (most often: the sender's domain is not verified in Resend, or `RESEND_API_KEY` is missing) | Send the buyer the setup link the notice gives. Then fix the reason, so the next buyer gets it |
+| Supabase NOT SAVED in the purchase email | `SUPABASE_SECRET_KEY` missing, or `checkout.sql` not run (or only version 1: `record_onboarding_email` is missing) | Set the key or run the SQL; the buyer still reached GoHighLevel |
+| "Get started" still opens the call form | The checkout is not open: `/api/checkout` answers `"open": false` | Open `/api/checkout?health=1` and do what it lists; with a live key, `CHECKOUT_OPEN=true` |
 | The webhook shows 400 in Stripe | The signing secret does not match the endpoint (test and live have different secrets) | Copy the right `whsec_` into `STRIPE_WEBHOOK_SECRET`, redeploy |
 | The webhook shows 503 in Stripe | `STRIPE_WEBHOOK_SECRET` is not set | Set it, redeploy; Stripe sends the waiting events again |
 
 ## Checks
 
-`npm test` runs `tests/unit/checkout.test.mjs` (every service stubbed) and the owner decision for the checkout.
-`node checkout/tests/check-sql.mjs` runs `checkout.sql` in a local Postgres.
+`npm test` runs `tests/unit/checkout.test.mjs` (every service stubbed, the onboarding email included) and the owner
+decisions for the checkout. `npm run test:e2e` runs `tests/e2e/checkout.e2e.mjs`: both pages in Chromium, closed and
+open, through `/start` to the thank-you page. `node checkout/tests/check-sql.mjs` runs `checkout.sql` in a local Postgres.
 
 ## On purpose, not built here
 
-- The onboarding itself: the founder's GoHighLevel workflow, forms and calls.
+- The onboarding itself: the founder's GoHighLevel forms, follow-ups and calls (the site sends the first email).
 - Stripe's embedded checkout on rempo.io: version 1 uses Stripe's own checkout page, the simplest and best tested path.
   Embedding it is a later, small change.
 - A Meta Purchase event: it needs the tracking-consent decision for the landing page first.

@@ -51,6 +51,8 @@
         <h2>Your next step: setup</h2>
         <p>Our team needs four things from you, once: your job software connected, Google profile access, one team photo, and your texting details. It starts here, with your details filled in.</p>
         <a class="btn btn-primary st-pay" data-onboarding href="#">Start my setup<svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <!-- Shown when the site emails the same link (api/_lib/checkout/onboarding.mjs, sent by the Stripe webhook) -->
+        <p class="st-muted" data-emailed hidden>This link is also on its way to <b data-email>your email</b>, so you can come back to it later.</p>
       </div>
       <div class="st-next" data-next-later hidden>
         <h2>Your next step: setup</h2>

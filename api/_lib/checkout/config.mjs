@@ -13,6 +13,9 @@
 // Stripe sales on the same account (a Payment Link, an invoice) never reach GoHighLevel as a Rempo purchase.
 export const SOURCE = "rempo.io/start";
 
+// What a monthly plan's onboarding asks of the buyer: the thank-you page's words (start/welcome/index.html)
+const SETUP_FOUR_THINGS = "Our team needs four things from you, once: your job software connected, Google profile access, one team photo, and your texting details.";
+
 export const PLANS = {
   // label: the plan's name; blurb: one line under it; includes: what the plan does, shown as a short list. Process only,
   // never a result (no review counts, ratings or rankings), in the landing page's words.
@@ -21,6 +24,9 @@ export const PLANS = {
     blurb: "Our team runs your Google reviews for you. You give us access once, then we run it.",
     includes: ["Every completed job asked, with your team's photo", "One reminder, then we stop", "A reply written for each review",
       "A monthly report, sent to you", "Setup done by our team"],
+    // What the onboarding asks of the buyer, in the onboarding email (api/_lib/checkout/onboarding.mjs). The thank-you
+    // page's words.
+    setupAsk: SETUP_FOUR_THINGS,
     mode: "subscription",
     prices: { monthly: "rempo_dfy_monthly", annual: "rempo_dfy_annual", setup: "rempo_dfy_setup" },
     bump: "rempo_gbp_tuneup"        // offered inside Stripe's checkout as an optional item (the GBP Tune-Up)
@@ -30,6 +36,7 @@ export const PLANS = {
     blurb: "The same review requests, run by your office. Our team sets it up and connects it.",
     includes: ["A request after every completed job, with your team's photo", "One reminder, then it stops", "Reply drafts for your office to post",
       "Setup done by our team"],
+    setupAsk: SETUP_FOUR_THINGS,
     mode: "subscription",
     prices: { monthly: "rempo_engine_monthly", annual: "rempo_engine_annual", setup: "rempo_engine_setup" },
     bump: null
@@ -38,6 +45,8 @@ export const PLANS = {
     label: "7-Day Google Profile Jumpstart",
     blurb: "One payment, no monthly plan. Our team works on your Google profile for 7 days.",
     includes: ["Your Google profile checked and tuned", "Replies written for recent reviews that have none", "A walkthrough call on day 7"],
+    // No software connection: the GTM's Jumpstart works on the Google profile alone
+    setupAsk: "Our team needs one thing from you to begin: access to your Google profile.",
     mode: "payment",
     prices: { once: "rempo_jumpstart" },
     bump: "rempo_reply_catchup"     // the Reply Catch-Up, optional at checkout

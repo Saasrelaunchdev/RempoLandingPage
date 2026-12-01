@@ -6,6 +6,8 @@ import { createHmac } from "node:crypto";
 import { formEncode, verifySignature, buildCatalog, sessionParams, publicPlan } from "../../api/_lib/checkout/stripe.mjs";
 import { routeFor, renewalText, priceSummary } from "../../assets/checkout-shared.mjs";
 import { purchaseTags, e164 } from "../../api/_lib/checkout/ghl.mjs";
+import { onboardingEmailConfig, onboardingEmail, planLine } from "../../api/_lib/checkout/onboarding.mjs";
+import { landingOf, purchaseFrom } from "../../api/_lib/checkout/purchase.mjs";
 import checkout from "../../api/checkout.mjs";
 import { POST as webhook } from "../../api/stripe-webhook.mjs";
 
@@ -296,14 +298,33 @@ test("GET /api/checkout?session_id: the thank-you page gets the onboarding link,
 
 test("GET /api/checkout?health=1 reports names and true or false, never a value", async () => {
   env({ STRIPE_SECRET_KEY: "sk_test_health_SECRETVALUE" });
-  stub([stripePrices, [at("proj.supabase.co", "/rest/v1/rpc/checkout_health"), () => ({ body: "checkout v1" })],
+  let schema = "checkout v2";
+  stub([stripePrices, [at("proj.supabase.co", "/rest/v1/rpc/checkout_health"), () => ({ body: schema })],
     [at("services.leadconnectorhq.com", "/contacts/"), () => ({ body: { contacts: [] } })]]);
-  const r = await call(req({ url: "/api/checkout?health=1" }));
+  let r = await call(req({ url: "/api/checkout?health=1" }));
   assert.equal(r.data.ready, true, JSON.stringify(r.data));
   assert.equal(r.data.open, true);
   assert.deepEqual(r.data.stripe.plansOnSale, ["done-for-you"]);
+  assert.deepEqual({ on: r.data.onboardingEmail.on, ok: r.data.onboardingEmail.ok, sender: r.data.onboardingEmail.sender },
+    { on: true, ok: true, sender: "the support address" });
   const text = JSON.stringify(r.data);
   for (const secret of ["SECRETVALUE", "pit-unit-token", "sb_secret_unit", WHSEC, "re_unit", "hooks.slack.com/services"]) assert.ok(!text.includes(secret), `the report shows ${secret}`);
+  // A project that ran checkout v1: run the SQL again
+  schema = "checkout v1";
+  r = await call(req({ url: "/api/checkout?health=1" }));
+  assert.equal(r.data.ready, false);
+  assert.match(r.data.purchases.fix, /Run checkout\/checkout\.sql again/);
+  // No Resend key: not ready, and the fix says which variable
+  schema = "checkout v2";
+  env({ RESEND_API_KEY: undefined });
+  r = await call(req({ url: "/api/checkout?health=1" }));
+  assert.equal(r.data.ready, false);
+  assert.match(r.data.onboardingEmail.fix, /RESEND_API_KEY/);
+  // Switched off (the founder's GoHighLevel sends it): ready without it
+  env({ RESEND_API_KEY: undefined, ONBOARDING_EMAIL: "off" });
+  r = await call(req({ url: "/api/checkout?health=1" }));
+  assert.equal(r.data.ready, true, JSON.stringify(r.data.onboardingEmail));
+  assert.equal(r.data.onboardingEmail.on, false);
 });
 
 /* ---------- /api/stripe-webhook ---------- */
@@ -314,17 +335,24 @@ function signedRequest(event, secret = WHSEC) {
   return new Request("https://rempo.io/api/stripe-webhook", { method: "POST", headers: { "stripe-signature": `t=${t},v1=${sig}`, "content-type": "application/json" }, body: raw });
 }
 const completed = (over) => ({ id: "evt_1", type: "checkout.session.completed", livemode: false, data: { object: SESSION(over) } });
-function services({ prior = { first_seen: true, handed_off_at: null, handoff_error: null }, ghlFails = false } = {}) {
+function services({ prior = { first_seen: true, handed_off_at: null, handoff_error: null, onboarding_email_at: null }, ghlFails = false, onboardingFails = false,
+  session = SESSION() } = {}) {
   return stub([
-    [at("api.stripe.com", /\/v1\/checkout\/sessions\//), () => ({ body: SESSION() })],
+    [at("api.stripe.com", /\/v1\/checkout\/sessions\//), () => ({ body: session })],
     [at("proj.supabase.co", "/rest/v1/rpc/record_checkout"), () => ({ body: prior })],
     [at("proj.supabase.co", "/rest/v1/rpc/record_handoff"), () => ({ status: 204 })],
+    [at("proj.supabase.co", "/rest/v1/rpc/record_onboarding_email"), () => ({ status: 204 })],
     [at("services.leadconnectorhq.com", "/contacts/upsert"), () => (ghlFails ? { status: 503, body: { message: "unavailable" } } : { body: { new: true, contact: { id: "c_1", tags: [] } } })],
     [at("services.leadconnectorhq.com", /^\/contacts\/c_1\/(tags|notes)$/), () => ({ body: {} })],
-    [at("api.resend.com", "/emails"), () => ({ body: { id: "em_1" } })],
+    [at("api.resend.com", "/emails"), (u, c) => (onboardingFails && kindOf(c) === "onboarding"
+      ? { status: 403, body: { statusCode: 403, message: "The rempo.io domain is not verified" } } : { body: { id: `em_${kindOf(c)}` } })],
     [at("hooks.slack.com", /.*/), () => ({ body: "ok" })]
   ]);
 }
+// The Resend calls of one kind: "purchase" (the team's notice) or "onboarding" (the buyer's email)
+const kindOf = (c) => ((JSON.parse(c.body).tags || []).find((t) => t.name === "type") || {}).value;
+const mails = (calls, kind) => calls.filter((c) => c.url.host === "api.resend.com" && kindOf(c) === kind);
+const rpc = (calls, name) => calls.filter((c) => c.url.pathname === `/rest/v1/rpc/${name}`).map((c) => JSON.parse(c.body));
 
 test("the webhook refuses an unsigned or wrongly signed event, and waits while it has no secret", async () => {
   env();
@@ -353,11 +381,109 @@ test("a paid checkout is recorded, handed to GoHighLevel with its tags and note,
   assert.match(note, /\$1,288/);
   const handoff = JSON.parse(calls.find((c) => c.url.pathname === "/rest/v1/rpc/record_handoff").body);
   assert.deepEqual(handoff, { p_session_id: "cs_test_a1PaidSession0001", p_contact_id: "c_1", p_error: null });
-  const email = calls.find((c) => c.url.host === "api.resend.com");
+  const notices = mails(calls, "purchase");
+  assert.equal(notices.length, 1, "one notice for the team");
+  const email = notices[0];
   assert.match(JSON.parse(email.body).subject, /^\[TEST\] New purchase for Rempo: Maple Street Plumbing/);
   assert.equal(email.headers["idempotency-key"], "purchase-cs_test_a1PaidSession0001-ok");
+  assert.match(JSON.parse(email.body).text, /Onboarding email: sent to tom@maplestreet\.com, with their setup link/);
   assert.ok(calls.some((c) => c.url.host === "hooks.slack.com"));
   assert.ok(calls.find((c) => c.url.host === "api.stripe.com").url.search.includes("expand"), "the session is read fresh, with its line items");
+});
+
+test("a paid buyer is emailed their setup link once, from Rempo, with replies to support", async () => {
+  env();
+  const calls = services();
+  const r = await webhook(signedRequest(completed()));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).onboardingEmail, "sent");
+  const sent = mails(calls, "onboarding");
+  assert.equal(sent.length, 1);
+  const m = JSON.parse(sent[0].body);
+  assert.deepEqual(m.to, ["tom@maplestreet.com"]);
+  assert.equal(m.from, "Rempo <support@rempo.io>", "the support address, on the domain LEAD_NOTIFY_FROM proves is verified");
+  assert.equal(m.reply_to, "support@rempo.io");
+  assert.equal(sent[0].headers["idempotency-key"], "onboarding-cs_test_a1PaidSession0001");
+  assert.equal(m.subject, "[TEST] You're in, Tom: start your Rempo setup");
+  // The same link as the thank-you page: the founder's onboarding link with the buyer's details filled in
+  const link = /Start my setup: (\S+)/.exec(m.text)[1];
+  const u = new URL(link);
+  assert.equal(u.origin + u.pathname, "https://link.example.com/onboarding");
+  assert.deepEqual(Object.fromEntries(u.searchParams), { src: "rempo", first_name: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", company_name: "Maple Street Plumbing" });
+  assert.ok(m.html.includes(`href="${link.replace(/&/g, "&amp;")}"`), "the button opens the same link");
+  assert.match(m.text, /Your plan: Done For You, monthly, 2 Google profiles\./);
+  assert.match(m.text, /four things from you, once: your job software connected, Google profile access, one team photo, and your texting details/);
+  assert.match(m.text, /Test mode: no real money was charged\./);
+  assert.match(m.html, /href="https:\/\/rempo\.io\/legal\/billing"/);
+  assert.deepEqual(rpc(calls, "record_onboarding_email"), [{ p_session_id: "cs_test_a1PaidSession0001", p_error: null }], "remembered, so it never goes twice");
+  // It is sent beside the GoHighLevel handoff, not after it: both start before either answers
+  const order = calls.map((c) => (c.url.host === "api.resend.com" ? kindOf(c) : c.url.pathname));
+  assert.ok(order.indexOf("onboarding") < order.indexOf("/contacts/c_1/tags"), order.join(" > "));
+});
+
+test("the onboarding email failing never fails the webhook: the team gets the reason and the link to send", async () => {
+  env();
+  const calls = services({ onboardingFails: true });
+  const r = await webhook(signedRequest(completed()));
+  assert.equal(r.status, 200, "the buyer still reached GoHighLevel, so Stripe need not retry");
+  const body = await r.json();
+  assert.equal(body.handedOff, true);
+  assert.equal(body.onboardingEmail, "failed");
+  const [rec] = rpc(calls, "record_onboarding_email");
+  assert.match(rec.p_error, /HTTP 403.*domain is not verified/);
+  const notice = JSON.parse(mails(calls, "purchase")[0].body);
+  assert.match(notice.subject, /^\[ONBOARDING EMAIL NOT SENT\] \[TEST\] New purchase/);
+  assert.match(notice.text, /Onboarding email: NOT SENT: Resend answered HTTP 403/);
+  assert.match(notice.text, /Setup link: https:\/\/link\.example\.com\/onboarding\?src=rempo&first_name=Tom/);
+  assert.equal(mails(calls, "purchase")[0].headers["idempotency-key"], "purchase-cs_test_a1PaidSession0001-ok-unsent");
+  const slack = JSON.parse(calls.find((c) => c.url.host === "hooks.slack.com").body);
+  assert.match(slack.text, /ONBOARDING EMAIL NOT SENT/);
+});
+
+test("no Resend key: the buyer is not emailed, and Slack says why with the link to send", async () => {
+  env({ RESEND_API_KEY: undefined });
+  const calls = services();
+  const r = await webhook(signedRequest(completed()));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).onboardingEmail, "failed");
+  assert.equal(calls.filter((c) => c.url.host === "api.resend.com").length, 0);
+  assert.match(rpc(calls, "record_onboarding_email")[0].p_error, /RESEND_API_KEY/);
+  const slack = JSON.stringify(JSON.parse(calls.find((c) => c.url.host === "hooks.slack.com").body).blocks);
+  assert.match(slack, /NOT SENT: RESEND_API_KEY is not set/);
+  assert.match(slack, /Setup link:\*? https:\/\/link\.example\.com\/onboarding/);
+});
+
+test("ONBOARDING_EMAIL=off leaves the onboarding email to GoHighLevel", async () => {
+  env({ ONBOARDING_EMAIL: "off" });
+  const calls = services();
+  const r = await webhook(signedRequest(completed()));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).onboardingEmail, "off");
+  assert.equal(mails(calls, "onboarding").length, 0);
+  assert.equal(rpc(calls, "record_onboarding_email").length, 0);
+  assert.match(JSON.parse(mails(calls, "purchase")[0].body).text, /Onboarding email: off \(ONBOARDING_EMAIL=off\): your GoHighLevel sends it/);
+});
+
+test("a buyer from either page: the purchase says which page, in GoHighLevel and to the team", async () => {
+  env();
+  for (const [page, landing, label] of [["https://rempo.io/customers?utm_source=facebook", "meta-page", "the Meta ads page (/customers)"],
+    ["https://rempo.io/?utm_source=google", "landing-page", "the landing page"]]) {
+    const session = SESSION({ metadata: { ...SESSION().metadata, page } });
+    const calls = services({ session });
+    const r = await webhook(signedRequest(completed({ metadata: session.metadata })));
+    assert.equal(r.status, 200);
+    const tags = JSON.parse(calls.find((c) => c.url.pathname === "/contacts/c_1/tags" && c.method === "POST").body).tags;
+    assert.ok(tags.includes(`rempo-from-${landing}`), tags.join(", "));
+    assert.ok(JSON.parse(calls.find((c) => c.url.pathname === "/contacts/c_1/notes").body).body.includes(`Came from: ${label}`));
+    assert.ok(JSON.parse(mails(calls, "purchase")[0].body).text.includes(`Came from: ${label}`));
+    assert.equal(mails(calls, "onboarding").length, 1, "the same onboarding email for both pages");
+    assert.equal(rpc(calls, "record_checkout")[0].payload.metadata.landing, landing, "Supabase keeps it too");
+  }
+  assert.equal(landingOf("https://rempo.io/customers/recent?x=1"), "meta-page");
+  assert.equal(landingOf("https://rempo.io/index.html"), "landing-page");
+  assert.equal(landingOf("https://rempo.io/start?canceled=1"), "");
+  assert.equal(landingOf(""), "");
+  assert.equal(landingOf("not a url"), "");
 });
 
 test("the same paid event twice reaches GoHighLevel once", async () => {
@@ -377,19 +503,96 @@ test("GoHighLevel down: the webhook fails so Stripe retries, and the team hears 
   assert.equal(r.status, 500);
   const handoff = JSON.parse(calls.find((c) => c.url.pathname === "/rest/v1/rpc/record_handoff").body);
   assert.match(handoff.p_error, /HTTP 503/);
-  const email = calls.find((c) => c.url.host === "api.resend.com");
+  const email = mails(calls, "purchase")[0];
   assert.match(JSON.parse(email.body).subject, /^\[NOT IN GOHIGHLEVEL YET\]/);
-  // Stripe's retry, still failing: no second alert
-  calls = services({ ghlFails: true, prior: { first_seen: false, handed_off_at: null, handoff_error: "GoHighLevel contact upsert answered HTTP 503" } });
+  assert.match(JSON.parse(email.body).text, /Onboarding email: sent to tom@maplestreet\.com/);
+  assert.equal(mails(calls, "onboarding").length, 1, "the buyer is emailed their setup link even while GoHighLevel is down");
+  // Stripe's retry, still failing: no second alert, and the buyer, already emailed, is not emailed again
+  calls = services({ ghlFails: true, prior: { first_seen: false, handed_off_at: null, handoff_error: "GoHighLevel contact upsert answered HTTP 503",
+    onboarding_email_at: "2026-12-01T10:00:00Z" } });
   r = await webhook(signedRequest(completed()));
   assert.equal(r.status, 500);
   assert.ok(!calls.some((c) => c.url.host === "api.resend.com"));
+  assert.equal(rpc(calls, "record_onboarding_email").length, 0);
+  // GoHighLevel back: the all-clear, saying the email went out earlier
+  calls = services({ prior: { first_seen: false, handed_off_at: null, handoff_error: "GoHighLevel contact upsert answered HTTP 503", onboarding_email_at: "2026-12-01T10:00:00Z" } });
+  r = await webhook(signedRequest(completed()));
+  assert.equal(r.status, 200);
+  assert.match(JSON.parse(mails(calls, "purchase")[0].body).text, /Onboarding email: sent earlier/);
+  assert.equal(mails(calls, "onboarding").length, 0);
   // GoHighLevel not connected at all: the same, with the reason
   env({ GHL_TOKEN: undefined });
   calls = services();
   r = await webhook(signedRequest(completed()));
   assert.equal(r.status, 500);
-  assert.match(JSON.parse(calls.find((c) => c.url.host === "api.resend.com").body).text, /GHL_TOKEN/);
+  assert.match(JSON.parse(mails(calls, "purchase")[0].body).text, /GHL_TOKEN/);
+});
+
+test("an onboarding email that failed is tried again with Stripe's retry", async () => {
+  env();
+  // The first try: GoHighLevel down and Resend refused; the retry: Resend works, GoHighLevel still down
+  const calls = services({ ghlFails: true, prior: { first_seen: false, handed_off_at: null, handoff_error: "GoHighLevel contact upsert answered HTTP 503",
+    onboarding_email_at: null, onboarding_email_error: "Resend answered HTTP 500" } });
+  const r = await webhook(signedRequest(completed()));
+  assert.equal(r.status, 500);
+  assert.equal(mails(calls, "onboarding").length, 1);
+  assert.deepEqual(rpc(calls, "record_onboarding_email"), [{ p_session_id: "cs_test_a1PaidSession0001", p_error: null }]);
+});
+
+test("the onboarding email's sender: the support address on the verified domain, else LEAD_NOTIFY_FROM; ONBOARDING_EMAIL_FROM wins", () => {
+  env();
+  assert.deepEqual((({ ok, from, replyTo, sender }) => ({ ok, from, replyTo, sender }))(onboardingEmailConfig()),
+    { ok: true, from: "Rempo <support@rempo.io>", replyTo: "support@rempo.io", sender: "the support address" });
+  env({ LEAD_NOTIFY_FROM: "Rempo Leads <leads@mail.rempo-notices.com>" });
+  assert.equal(onboardingEmailConfig().from, "Rempo <leads@mail.rempo-notices.com>", "another domain: the lead sender, which Resend is known to accept");
+  env({ ONBOARDING_EMAIL_FROM: "Ali at Rempo <ali@rempo.io>" });
+  assert.equal(onboardingEmailConfig().from, "Ali at Rempo <ali@rempo.io>");
+  env({ ONBOARDING_EMAIL_FROM: "not an address" });
+  assert.equal(onboardingEmailConfig().problem, "bad-from");
+  env({ ONBOARDING_EMAIL_FROM: undefined, LEAD_NOTIFY_FROM: "onboarding@resend.dev" });
+  const t = onboardingEmailConfig();
+  assert.equal(t.problem, "test-sender");
+  assert.equal(t.ok, false);
+  assert.equal(t.canSend, true, "still tried: Resend's test sender reaches the owner's own inbox, as in a test purchase");
+  env({ LEAD_NOTIFY_FROM: undefined });
+  assert.equal(onboardingEmailConfig().problem, "no-from");
+  env({ ONBOARDING_EMAIL: "OFF" });
+  assert.deepEqual((({ on, ok, canSend }) => ({ on, ok, canSend }))(onboardingEmailConfig()), { on: false, ok: false, canSend: false });
+});
+
+test("the onboarding email: each plan's setup ask, live mode without the test banner, safe HTML, the copy rules", () => {
+  const base = purchaseFrom(SESSION({ livemode: true }));
+  const link = "https://link.example.com/onboarding?first_name=Tom&email=tom%40maplestreet.com";
+  const dfy = onboardingEmail(base, { link, origin: "https://rempo.io" });
+  assert.equal(dfy.subject, "You're in, Tom: start your Rempo setup");
+  assert.doesNotMatch(dfy.text, /Test mode/);
+  const jump = onboardingEmail({ ...base, plan: "jumpstart", planLabel: "7-Day Google Profile Jumpstart", billing: "once", profiles: 1 }, { link });
+  assert.match(jump.text, /Your plan: 7-Day Google Profile Jumpstart\./);
+  assert.match(jump.text, /one thing from you to begin: access to your Google profile/);
+  assert.doesNotMatch(jump.text, /job software/, "the Jumpstart needs no software connection");
+  assert.equal(planLine({ planLabel: "Done For You", billing: "annual", profiles: 1 }), "Done For You, yearly, 1 Google profile");
+  const odd = onboardingEmail({ ...base, firstName: "<b>Tom</b>" }, { link });
+  assert.ok(!odd.html.includes("<b>Tom</b>") && odd.html.includes("&lt;b&gt;Tom&lt;/b&gt;"), "what the buyer typed is escaped");
+  const nameless = onboardingEmail({ ...base, firstName: "" }, { link });
+  assert.equal(nameless.subject, "You're in: start your Rempo setup");
+  assert.match(nameless.text, /^Hi,/);
+  for (const m of [dfy, jump]) {
+    const words = `${m.subject}\n${m.text}\n${m.html.replace(/<[^>]+>/g, " ")}`;
+    assert.doesNotMatch(words, /—/, "no em dashes");
+    assert.doesNotMatch(words, /\binstant(ly)?\b|\bautomatic(ally)?\b|\bguarantee|more reviews|\brank(s|ing)? (higher|first)/i, "the GTM's claim rules");
+  }
+});
+
+test("GET /api/checkout?session_id tells the thank-you page whether the link is emailed too", async () => {
+  env();
+  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION() })]]);
+  assert.equal((await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }))).data.emailed, true);
+  env({ ONBOARDING_EMAIL: "off" });
+  assert.equal((await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }))).data.emailed, false);
+  env({ ONBOARDING_URL: undefined });
+  const r = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
+  assert.equal(r.data.onboardingUrl, null);
+  assert.equal(r.data.emailed, false);
 });
 
 test("only this site's checkouts count; a live event on a test key is refused", async () => {

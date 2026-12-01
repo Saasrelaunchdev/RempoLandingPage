@@ -59,7 +59,7 @@ Meta ad (one of four angles)
                                 ├─ Meta: Schedule, browser and server, ONLY if qualified
                                 └─ the prospect: "you're booked, reply YES to confirm"
                           └─▶ booked: add to calendar, the video (when recorded), the expectations note,
-                                "rather skip the call?" checkout (once the offer is decided)
+                                "rather skip the call?" checkout on /start (once it is open)
 ```
 
 Why a free Gap Check and not "Buy" or "Book a call" as the first action: Meta traffic is curious, not committed (M3). A direct call ask or a checkout sits at the committed end of the spectrum and would be judged against a stranger's first impression. The Gap Check is the GTM's own middle-of-funnel asset (the Review Engine Scorecard plus the Gap Report, dashboard 08 and the lead magnet spec), it is about the visitor's own shop, and it qualifies them while they answer. The call comes next, as the last step, because the score gives a reason for it ("walk through your report").
@@ -175,7 +175,7 @@ Vercel: the master page's project, with nothing to set up. `node tools/build.mjs
 | Decision | Until then | Where |
 |---|---|---|
 | The offer (price, setup fee, guarantee, terms) | Hidden; the FAQ says the call covers the numbers | `content/site.mjs` `offer` |
-| Checkout link | No checkout link anywhere | `site.checkoutUrl` |
+| Checkout link | No checkout link anywhere until `/api/checkout` says the checkout is open; then the booked step offers `/start`, the landing page's checkout | `site.checkoutUrl`, `site.checkoutCheck` |
 | Privacy notice | Done: `/legal/privacy` and the other legal pages, built from `../legal-src/` | `site.privacyUrl`, `site.legal` |
 | Company line (legal name, city) | Footer shows "Rempo · rempo.io" | `site.company` |
 | Meta pixel and Conversions API | No tracking | `site.metaPixelId`; Vercel `META_PIXEL_ID`, `META_CAPI_TOKEN` |

@@ -108,7 +108,7 @@ Supabase needs nothing new: the Meta leads go to the same `public.leads` table t
 | Decision | Until then | Where |
 |---|---|---|
 | The offer: price, setup fee, guarantee, terms | No price or terms anywhere; the FAQ says the call covers the numbers | `site.offer` |
-| Checkout link | No "get started" link | `site.checkoutUrl` |
+| Checkout link | Set to `/start`, the landing page's checkout. "Rather skip the call? Get started" shows by itself once `/api/checkout` says the checkout is open (prices in Stripe, `CHECKOUT_OPEN=true`; see `../checkout/README.md`); no link until then | `site.checkoutUrl`, `site.checkoutCheck` |
 | Privacy notice | Done: `/legal/privacy` and the other legal pages (`../legal-src/`) | `site.privacyUrl`, `site.legal` |
 | Company line and postal address | Footer shows Rempo; emails carry no address (CAN-SPAM needs one) | `site.company`, `site.postalAddress`, and `legalName`, `address` in `../legal-src/settings.mjs` |
 | The founder's face and name | The founder section is hidden | `site.founder` |

@@ -2168,7 +2168,7 @@ li{text-wrap:pretty}
   const params = new URLSearchParams(location.search);
   // Words and data the script needs, from src/content/copy.json (rendered in by tools/build.mjs)
   const T = {"kicker":{"partner":"Recommended to you by {name}.","event":"Good to meet you at {name}.","article":"Read the article? Here is the whole picture.","sms":"As promised on the phone."},"form":{"trade":"Please choose your trade.","techs":"Please choose how many technicians.","loc":"Please choose how many locations.","name":"Please enter your first name.","company":"Please enter your business name.","city":"Please enter your city or town.","phone":"Please enter a 10-digit phone number.","email":"Please check the email address.","consent":"We need your permission to call you.","scoreEmail":"Please enter your email, so we can send your scorecard.","scoreConsent":"We need your permission to email your scorecard."}};
-  const SITE = {"name":"Rempo","url":null,"phone":null,"phoneHref":null,"signinUrl":null,"callUrl":null,"trialUrl":null,"formEndpoint":"/api/lead","checkoutUrl":null,"scorecardUrl":null,"appStore":null,"googlePlay":null,"privacyUrl":"/legal/privacy","termsUrl":"/legal/terms","company":"Rempo","noindex":true,"platforms":"Web"};
+  const SITE = {"name":"Rempo","url":null,"phone":null,"phoneHref":null,"signinUrl":null,"callUrl":null,"trialUrl":null,"formEndpoint":"/api/lead","checkoutUrl":"/start","checkoutCheck":"/api/checkout","scorecardUrl":null,"appStore":null,"googlePlay":null,"privacyUrl":"/legal/privacy","termsUrl":"/legal/terms","company":"Rempo","noindex":true,"platforms":"Web"};
   const FORM = {"title":"Book a 15-minute call","lead":"Three quick questions about your business, then the best number to reach you. We call you for a 15-minute talk.","step1":"Your business","step2":"How to reach you","count1":"Step 1 of 2","count2":"Step 2 of 2","trade":"What is your trade?","tradeOptions":["HVAC","Plumbing","HVAC and plumbing","Other home service"],"techs":"How many technicians?","techsHint":"Count the people in the field, not the office.","techsOptions":["1 to 3","4 to 9","10 to 19","20 or more"],"loc":"How many locations?","locOptions":["1","2","3 or more"],"next":"Next","back":"Back","name":"First name","company":"Business name","companyHint":"As it shows on Google.","phone":"Best phone number","phonePrefix":"+1","phoneDigits":10,"city":"City or town","cityHint":"Where your business is based.","email":"Email","emailOpt":"(optional)","time":"Best time to call","timeOptions":["Morning","Midday","Afternoon","Any time"],"consentPhone":"Rempo may call me at this number about my request and Rempo's service.","consentEmail":"Rempo may email me about Rempo's service. Unsubscribe any time.","submit":"Book my call","thanks":"Thanks{name}. We'll call you{phone} for your 15-minute call.","failed":"Something went wrong. Please try again in a minute.","notSent":"Preview: nothing was sent. Set site.formEndpoint to receive start requests."};
 
   /* ---------- View flags: the production page by default; ?view=preview shows the open facts ({TBD}) ---------- */
@@ -2229,10 +2229,13 @@ li{text-wrap:pretty}
   }
   if (SITE.trialUrl) $$('[data-cta="try"]').forEach((a) => { a.href = withParams(SITE.trialUrl); });
 
-  /* ---------- Three ways forward. Get started (data-cta="buy"): Stripe's checkout at site.checkoutUrl, carrying the
-     campaign (utm_*) and this visit's id as client_reference_id, so a purchase can be matched to the visit's leads
-     later; until it is set, the call form. Book a 15-minute call (data-cta="try"): the form. The scorecard
-     (data-cta="score"): site.scorecardUrl once the scorecard is live; until then its request form on this page ---------- */
+  /* ---------- Three ways forward. Get started (data-cta="buy"): the checkout at site.checkoutUrl (/start, the same one
+     the Meta ads page's "Get started" opens), carrying the campaign (utm_*) and this visit's id as client_reference_id,
+     so a purchase can be matched to the visit's leads later. It opens once site.checkoutCheck (/api/checkout) says the
+     checkout is open (the prices in Stripe, CHECKOUT_OPEN=true in Vercel); until then, and if the check fails, Get
+     started opens the call form. A checkoutUrl with no checkoutCheck (a Stripe Payment Link) is always on. Book a
+     15-minute call (data-cta="try"): the form. The scorecard (data-cta="score"): site.scorecardUrl once the scorecard
+     is live; until then its request form on this page ---------- */
   const visitId = (() => {
     const make = () => "v_" + Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => b.toString(16).padStart(2, "0")).join("");
     try { let v = sessionStorage.getItem("lp-visit"); if (!v) { v = make(); sessionStorage.setItem("lp-visit", v); } return v; } catch (e) { return make(); }
@@ -2243,7 +2246,18 @@ li{text-wrap:pretty}
     Object.entries(extra || {}).forEach(([k, v]) => u.searchParams.set(k, v));
     return u.toString();
   }
-  if (SITE.checkoutUrl) $$('[data-cta="buy"]').forEach((a) => { a.href = withUtm(SITE.checkoutUrl, { client_reference_id: visitId }); });
+  let checkoutOpen = false;
+  const useCheckout = () => {
+    checkoutOpen = true;
+    $$('[data-cta="buy"]').forEach((a) => { a.href = withUtm(SITE.checkoutUrl, { client_reference_id: visitId }); });
+  };
+  if (SITE.checkoutUrl && !SITE.checkoutCheck) useCheckout();
+  else if (SITE.checkoutUrl) {
+    fetch(SITE.checkoutCheck, { headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.open === true) useCheckout(); })
+      .catch(() => { /* the call form stays */ });
+  }
   if (SITE.scorecardUrl) {
     $$('[data-cta="score"]').forEach((a) => { a.href = withUtm(SITE.scorecardUrl); });
     const box = $("#get-score");
@@ -2687,7 +2701,7 @@ li{text-wrap:pretty}
   document.addEventListener("click", (e) => {
     const a = e.target.closest('[data-cta="try"], [data-cta="buy"]');
     if (!a || e.defaultPrevented) return;
-    if (a.dataset.cta === "buy" ? SITE.checkoutUrl : SITE.trialUrl) return;   // to the checkout (or the sign-up page)
+    if (a.dataset.cta === "buy" ? checkoutOpen : SITE.trialUrl) return;   // to the checkout, once open (or the sign-up page)
     if (openForm(a)) e.preventDefault();
   });
 })();
