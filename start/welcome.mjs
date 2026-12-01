@@ -1,6 +1,6 @@
 // /start/welcome: where Stripe sends the buyer after paying (success_url, with the session id). It asks /api/checkout
 // whether the payment went through and shows the next step at once: the founder's onboarding link, filled in with the
-// buyer's details. It never waits for the webhook; the handoff to GoHighLevel happens behind it.
+// buyer's details. It never waits for the webhook: the onboarding email and the handoff to GoHighLevel happen behind it.
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const state = (name) => $$("[data-state]").forEach((el) => { el.hidden = el.dataset.state !== name; });
 const fill = (attr, text) => $$(`[${attr}]`).forEach((el) => { el.textContent = text; });
@@ -28,6 +28,7 @@ async function start() {
   const link = $$("[data-onboarding]")[0];
   if (data.onboardingUrl && link) {
     link.href = data.onboardingUrl;
+    $$("[data-emailed]").forEach((el) => { el.hidden = !data.emailed; });
   } else {
     $$("[data-next]").forEach((el) => { el.hidden = true; });
     $$("[data-next-later]").forEach((el) => { el.hidden = false; });

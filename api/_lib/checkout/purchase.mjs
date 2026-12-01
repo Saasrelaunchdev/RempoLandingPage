@@ -5,6 +5,18 @@ import { PLANS } from "./config.mjs";
 const idOf = (v) => (typeof v === "string" ? v : v && typeof v === "object" && v.id ? String(v.id) : null);
 const UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"];
 
+// Which of the two pages sent the buyer to /start (metadata.page, the page /start was opened from): "landing-page"
+// (rempo.io/) or "meta-page" (the Meta ads page, rempo.io/customers); "" for anything else or nothing
+export const LANDING = { "landing-page": "the landing page", "meta-page": "the Meta ads page (/customers)" };
+export function landingOf(page) {
+  if (!page) return "";
+  let path;
+  try { path = new URL(String(page), "https://x.invalid").pathname; } catch { return ""; }
+  if (/^\/customers(\/|$)/.test(path)) return "meta-page";
+  if (path === "/" || path === "/index.html") return "landing-page";
+  return "";
+}
+
 export function purchaseFrom(s) {
   const m = s.metadata || {};
   const cd = s.customer_details || {};
@@ -39,6 +51,8 @@ export function purchaseFrom(s) {
     noticeVersion: m.notice_version || "",
     visit: s.client_reference_id || m.visit || "",
     leadId: m.lead_id || "",
+    page: m.page || "",
+    landing: landingOf(m.page),
     answers: { runs: m.runs || "", software: m.software || "" },
     utm: Object.fromEntries(UTM.filter((k) => m[k]).map((k) => [k, m[k]])),
     recoveryUrl: (s.after_expiration && s.after_expiration.recovery && s.after_expiration.recovery.url) || ""
@@ -54,6 +68,6 @@ export function rowFrom(p) {
     plan: p.plan || null, billing: p.billing || null, profiles: p.profiles, bump: p.bump, amount_total: p.amountTotal, currency: p.currency,
     terms_accepted: p.termsAccepted, consent: { email: p.consentEmail, texts: p.consentPhone, notice_version: p.noticeVersion || null },
     visit: p.visit || null, lead_id: p.leadId || null, recovery_url: p.recoveryUrl || null,
-    metadata: { answers: p.answers, utm: p.utm }, paid: p.paid, expired: p.status === "expired"
+    metadata: { answers: p.answers, utm: p.utm, ...(p.page ? { page: p.page, landing: p.landing || null } : {}) }, paid: p.paid, expired: p.status === "expired"
   };
 }

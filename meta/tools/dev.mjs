@@ -7,6 +7,7 @@
 //   node tools/dev.mjs --stub          Supabase, Resend, Slack and Meta answered locally: every call is recorded and
 //                                      listed at /__stub (DELETE /__stub clears it). Nothing leaves the machine.
 //   node tools/dev.mjs --port 9000
+//   node tools/dev.mjs --stub --checkout-open   the same, with the checkout link on (/api/checkout says open)
 //
 // Build first (node tools/build.mjs); add ?view=preview to a page to see its {TBD} notes.
 import http from "node:http";
@@ -48,6 +49,10 @@ if (STUB) {
 }
 
 const handler = (await import(pathToFileURL(path.join(ROOT, "..", "api", "meta-lead.mjs")).href)).default;
+// /api/checkout says whether the checkout (/start) is open, so the page knows whether to offer it. The real function
+// (it asks Stripe, with STRIPE_SECRET_KEY); with --stub, closed (or open with --checkout-open), and nothing leaves the machine
+const checkout = (await import(pathToFileURL(path.join(ROOT, "..", "api", "checkout.mjs")).href)).default;
+const CHECKOUT_OPEN = process.argv.includes("--checkout-open");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
   ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".json": "application/json", ".ics": "text/calendar",
   ".mjs": "text/javascript; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm", ".vtt": "text/vtt; charset=utf-8" };
@@ -69,6 +74,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
     if (url.pathname === SITE.endpoint) return await handler(req, res);
+    if (url.pathname === "/api/checkout") {
+      if (!STUB) return await checkout(req, res);
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      return res.end(JSON.stringify({ open: CHECKOUT_OPEN, reason: CHECKOUT_OPEN ? null : "closed", plans: {} }));
+    }
     if (STUB && url.pathname === "/__stub") {
       if (req.method === "DELETE") calls.length = 0;
       res.writeHead(200, { "content-type": "application/json" });

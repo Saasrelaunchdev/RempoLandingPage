@@ -1,18 +1,23 @@
 -- =====================================================================================================================
--- Checkout: the purchases made on rempo.io/start (checkout v1). See checkout/README.md.
+-- Checkout: the purchases made on rempo.io/start (checkout v2). See checkout/README.md.
 -- =====================================================================================================================
 --
 -- Run it once, in the same Supabase project as the leads (lead-capture/leads.sql): Supabase dashboard > SQL Editor >
 -- New query > paste this whole file > Run. It is safe to run again: it creates only what is missing, replaces its
--- functions, and never deletes a row.
+-- functions, and never deletes a row. A project that ran checkout v1 runs this file again: v2 adds the onboarding email
+-- (two columns and record_onboarding_email()).
 --
 -- What it creates
 --   public.purchases              One row per Stripe Checkout Session opened on /start: paid or expired, the buyer, the
---                                 plan, the money, the consents, the visit it came from, and whether (and when) the buyer
---                                 reached GoHighLevel. Written only by the Stripe webhook (api/stripe-webhook.mjs).
+--                                 plan, the money, the consents, the visit it came from, whether (and when) the buyer
+--                                 reached GoHighLevel, and when their onboarding email went out. Written only by the
+--                                 Stripe webhook (api/stripe-webhook.mjs).
 --   public.record_checkout(jsonb) Stores or updates a session's row; tells the webhook whether the buyer was already
 --                                 handed to GoHighLevel, so a webhook Stripe sends twice is handed off once.
 --   public.record_handoff(...)    Records the handoff to GoHighLevel, or why it failed.
+--   public.record_onboarding_email(...)
+--                                 Records that the buyer's onboarding email went out, or why it did not, so a webhook
+--                                 Stripe sends again, days later, never emails the buyer twice.
 --   public.checkout_health()      Lets GET /api/checkout?health=1 confirm this file ran in the project.
 --
 -- Who can use them: only the secret key (the service_role), which only the server functions hold. The website's
@@ -65,11 +70,17 @@ create table if not exists public.purchases (
   ghl_contact_id            text,
   handed_off_at             timestamptz,
   handoff_error             text,
-  handoff_attempts          integer not null default 0
+  handoff_attempts          integer not null default 0,
+  onboarding_email_at       timestamptz,
+  onboarding_email_error    text
 );
 
+-- checkout v2: the onboarding email, on a table made by v1
+alter table public.purchases add column if not exists onboarding_email_at timestamptz;
+alter table public.purchases add column if not exists onboarding_email_error text;
+
 -- The mark this file checks for on every later run
-comment on table public.purchases is 'checkout v1: one row per Stripe Checkout Session opened on /start, written only by the Stripe webhook through public.record_checkout().';
+comment on table public.purchases is 'checkout v2: one row per Stripe Checkout Session opened on /start, written only by the Stripe webhook through public.record_checkout().';
 
 create index if not exists purchases_created_at_idx on public.purchases (created_at desc);
 create index if not exists purchases_email_idx on public.purchases (lower(email), created_at desc);
@@ -174,11 +185,13 @@ begin
     'handed_off_at', v_row.handed_off_at,
     'handoff_error', v_row.handoff_error,
     'ghl_contact_id', v_row.ghl_contact_id,
+    'onboarding_email_at', v_row.onboarding_email_at,
+    'onboarding_email_error', v_row.onboarding_email_error,
     'email_paid_elsewhere', v_elsewhere);
 end;
 $$;
 
-comment on function public.record_checkout(jsonb) is 'checkout v1: stores or updates one Checkout Session from the Stripe webhook.';
+comment on function public.record_checkout(jsonb) is 'checkout v2: stores or updates one Checkout Session from the Stripe webhook.';
 
 create or replace function public.record_handoff(p_session_id text, p_contact_id text default null, p_error text default null)
 returns void
@@ -195,21 +208,38 @@ as $$
    where stripe_session_id = p_session_id;
 $$;
 
-comment on function public.record_handoff(text, text, text) is 'checkout v1: records that a Checkout Session reached GoHighLevel, or why it did not.';
+comment on function public.record_handoff(text, text, text) is 'checkout v2: records that a Checkout Session reached GoHighLevel, or why it did not.';
+
+create or replace function public.record_onboarding_email(p_session_id text, p_error text default null)
+returns void
+language sql
+volatile
+set search_path = ''
+as $$
+  update public.purchases
+     set updated_at             = now(),
+         onboarding_email_at    = case when p_error is null then coalesce(onboarding_email_at, now()) else onboarding_email_at end,
+         onboarding_email_error = case when p_error is null then null else left(p_error, 1000) end
+   where stripe_session_id = p_session_id;
+$$;
+
+comment on function public.record_onboarding_email(text, text) is 'checkout v2: records that the buyer''s onboarding email went out, or why it did not.';
 
 create or replace function public.checkout_health()
 returns text
 language sql
 stable
 set search_path = ''
-as $$ select 'checkout v1'::text $$;
+as $$ select 'checkout v2'::text $$;
 
 -- Only the server's secret key (service_role) may call them; Supabase grants new functions to the public roles by default
 revoke all on function public.record_checkout(jsonb) from public, anon, authenticated;
 revoke all on function public.record_handoff(text, text, text) from public, anon, authenticated;
+revoke all on function public.record_onboarding_email(text, text) from public, anon, authenticated;
 revoke all on function public.checkout_health() from public, anon, authenticated;
 grant execute on function public.record_checkout(jsonb) to service_role;
 grant execute on function public.record_handoff(text, text, text) to service_role;
+grant execute on function public.record_onboarding_email(text, text) to service_role;
 grant execute on function public.checkout_health() to service_role;
 
 -- The REST API sees the new functions at once
@@ -219,6 +249,9 @@ notify pgrst, 'reload schema';
 --   Paid, newest first:
 --     select paid_at, business, email, plan, billing, profiles, amount_total / 100.0 as paid, handed_off_at, handoff_error
 --       from public.purchases where paid_at is not null order by paid_at desc;
+--   Paid, and the onboarding email did not go out (the reason is in onboarding_email_error):
+--     select paid_at, business, email, onboarding_email_error from public.purchases
+--      where paid_at is not null and onboarding_email_at is null;
 --   Paid but not in GoHighLevel yet (Stripe is retrying; the reason is in handoff_error):
 --     select paid_at, business, email, handoff_attempts, handoff_error from public.purchases
 --      where paid_at is not null and handed_off_at is null;

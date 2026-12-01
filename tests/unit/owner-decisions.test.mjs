@@ -99,6 +99,33 @@ test("2026-11-10: the self-serve checkout at /start hands every buyer to GoHighL
   for (const s of ["/start", "/start/welcome"]) assert.ok(rewrites.includes(s), `vercel.json: the rewrite for ${s} is gone`);
 });
 
+test("2026-12-01: every paid buyer is emailed their setup link by the site, and both pages lead to the same checkout", () => {
+  // The onboarding email: from the site through Resend, once per purchase, beside the GoHighLevel handoff
+  assert.ok(existsSync(ROOT + "api/_lib/checkout/onboarding.mjs"), "api/_lib/checkout/onboarding.mjs (the onboarding email) is missing");
+  const hook = read("api/stripe-webhook.mjs");
+  has(hook, /\bonboard\(p, \{ link, origin, before: Boolean\(prior && prior\.onboarding_email_at\) \}\)/,
+    "api/stripe-webhook.mjs no longer emails the paid buyer their setup link (once per purchase)");
+  has(hook, /handOffPurchase\(/, "api/stripe-webhook.mjs no longer hands the buyer to GoHighLevel");
+  const mail = read("api/_lib/checkout/onboarding.mjs");
+  has(mail, /"idempotency-key": `onboarding-\$\{p\.sessionId\}`/, "the onboarding email lost its once-per-purchase key");
+  has(mail, /Start my setup/, "the onboarding email lost its Start my setup button");
+  has(read("checkout/checkout.sql"), /onboarding_email_at/, "checkout/checkout.sql no longer remembers that the buyer was emailed");
+  has(read("start/welcome/index.html"), /data-emailed/, "the thank-you page no longer says the setup link is emailed too");
+  // Both pages: Get started goes to /start by itself once the checkout is open, the call form (or no link) until then
+  const landing = read("index.html");
+  has(landing, /"checkoutUrl":"\/start","checkoutCheck":"\/api\/checkout"/, "index.html: Get started no longer goes to /start once the checkout is open");
+  has(landing, /a\.dataset\.cta === "buy" \? checkoutOpen :/, "index.html: Get started no longer keeps the call form until the checkout is open");
+  const site = read("meta/content/site.mjs");
+  has(site, /\bcheckoutUrl: "\/start",/, "meta/content/site.mjs: the Meta ads page's Get started no longer goes to /start");
+  has(site, /\bcheckoutCheck: "\/api\/checkout",/, "meta/content/site.mjs: the Meta ads page no longer asks whether the checkout is open");
+  for (const p of LANDING.filter((x) => x.startsWith("customers/"))) {
+    has(read(p), /"checkoutUrl":"\/start","checkoutCheck":"\/api\/checkout"/, `${p}: built without the checkout link (node meta/tools/build.mjs)`);
+  }
+  has(read("customers/assets/app.js"), /function askCheckout\(\)/, "customers/assets/app.js: the Meta ads page no longer offers the checkout once it is open");
+  has(read("start/start.mjs"), /prefillFromGapCheck\(\);/, "/start no longer fills in what the Meta ads page's Gap Check already has");
+  has(read("api/_lib/checkout/ghl.mjs"), /`rempo-from-\$\{p\.landing\}`/, "GoHighLevel no longer hears which page the buyer came from");
+});
+
 test("2026-11-12: the Meta ads page (/customers) shows the real case studies and German Aquino's video testimonial", () => {
   for (const p of LANDING.filter((x) => x.startsWith("customers/"))) {
     const html = read(p);

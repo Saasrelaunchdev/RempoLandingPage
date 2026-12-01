@@ -431,7 +431,7 @@ const TRACKING = {
   clarity: SITE.clarityId ? String(SITE.clarityId).replace(/[^a-z0-9]/gi, "") : null,
   mode: SITE.trackingConsent === "notice" ? "notice" : "opt-in"
 };
-const PUBLIC_SITE = { name: SITE.name, endpoint: SITE.endpoint, reportTurnaround: SITE.reportTurnaround, checkoutUrl: SITE.checkoutUrl, vsl: SITE.vsl, privacyUrl: SITE.privacyUrl, legal: LEGAL, noticeVersion: SITE.noticeVersion || null, tracking: TRACKING };
+const PUBLIC_SITE = { name: SITE.name, endpoint: SITE.endpoint, reportTurnaround: SITE.reportTurnaround, checkoutUrl: SITE.checkoutUrl, checkoutCheck: SITE.checkoutCheck || null, vsl: SITE.vsl, privacyUrl: SITE.privacyUrl, legal: LEGAL, noticeVersion: SITE.noticeVersion || null, tracking: TRACKING };
 const UI = { check: C.check, result: C.result, legal: C.legal };
 
 function page(v) {

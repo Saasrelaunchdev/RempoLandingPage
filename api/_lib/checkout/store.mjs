@@ -1,6 +1,7 @@
 // The purchases record in Supabase (checkout/checkout.sql): one row per Checkout Session, written only by the Stripe
-// webhook, through public.record_checkout() and public.record_handoff(). It remembers whether a purchase already reached
-// GoHighLevel, so a webhook Stripe sends twice hands the buyer off once, and it joins each purchase to the visit's leads.
+// webhook, through public.record_checkout(), public.record_handoff() and public.record_onboarding_email(). It remembers
+// whether a purchase already reached GoHighLevel and whether its onboarding email went out, so a webhook Stripe sends
+// twice hands the buyer off once and emails them once, and it joins each purchase to the visit's leads.
 //
 // Settings, Vercel environment variables:
 //   SUPABASE_URL          the same Project URL the lead forms use
@@ -27,7 +28,8 @@ export function storeNotConnected(cfg) {
 
 const said = (r) => (r.data && typeof r.data === "object" ? [r.data.code, r.data.message].filter(Boolean).join(": ") : String(r.data || "")).slice(0, 200);
 
-// Stores or updates the session's row. -> { id, first_seen, handed_off_at, handoff_error, ghl_contact_id, email_paid_elsewhere }
+// Stores or updates the session's row. -> { id, first_seen, handed_off_at, handoff_error, ghl_contact_id, onboarding_email_at,
+// onboarding_email_error, email_paid_elsewhere } (the two onboarding_email fields only once checkout.sql v2 has run)
 export async function recordCheckout(cfg, row) {
   const r = await rest(cfg, "rpc/record_checkout", { method: "POST", body: { payload: row } });
   if (r.status !== 200) {
@@ -43,7 +45,19 @@ export async function recordHandoff(cfg, sessionId, { contactId = null, error = 
   if (r.status !== 200 && r.status !== 204) throw new Error(`Supabase answered HTTP ${r.status} to record_handoff${said(r) ? `: ${said(r)}` : ""}`);
 }
 
-// For /api/checkout?health=1: did checkout/checkout.sql run in this project? -> "checkout v1", or throws
+// Records that the buyer's onboarding email went out (no error), or why it did not
+export async function recordOnboardingEmail(cfg, sessionId, { error = null } = {}) {
+  const r = await rest(cfg, "rpc/record_onboarding_email", { method: "POST", body: { p_session_id: sessionId, p_error: error } });
+  if (r.status !== 200 && r.status !== 204) {
+    const hint = r.status === 404 ? " (run checkout/checkout.sql again: v2 adds it)" : "";
+    throw new Error(`Supabase answered HTTP ${r.status} to record_onboarding_email${hint}${said(r) ? `: ${said(r)}` : ""}`);
+  }
+}
+
+// The version checkout/checkout.sql sets up; /api/checkout?health=1 asks the project for it
+export const STORE_SCHEMA = "checkout v2";
+
+// For /api/checkout?health=1: did checkout/checkout.sql run in this project? -> "checkout v2" (or an older one), or throws
 export async function storeHealth(cfg) {
   const r = await rest(cfg, "rpc/checkout_health", { method: "POST", body: {}, timeoutMs: 5000 });
   if (r.status !== 200) throw new Error(`HTTP ${r.status}${r.status === 404 ? ": run checkout/checkout.sql in this project" : said(r) ? `: ${said(r)}` : ""}`);
