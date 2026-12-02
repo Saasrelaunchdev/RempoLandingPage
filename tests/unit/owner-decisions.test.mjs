@@ -191,15 +191,14 @@ test("2026-11-18: in the story film, the headlights of your van come on as the p
     "hero-video/src/story.js: the ringing shot no longer turns your van's headlights on as the phone rings, before its night() call, so they are on from the start of the shot");
 });
 
-test("2026-12-01: the sales video (Mux) plays under the landing page's Get started and after /customers' Gap Report section, muted with a tap for sound, Mux Data off", async () => {
+test("2026-12-01: the sales video (Mux) plays after /customers' Gap Report section, muted with a tap for sound, Mux Data off; since 2026-12-02, at the owner's request, not under the landing page's Get started", async () => {
   const V = (await import("../../meta/content/site.mjs")).default.vsl;
   assert.ok(V && V.type === "mux" && V.placement === "report" && V.playbackId, "meta/content/site.mjs: site.vsl no longer puts the Mux video after the Gap Report section");
   const html = read("index.html");
   const starting = (html.match(/<section id="starting"[\s\S]*?<\/section>/) || [""])[0];
-  has(starting, /data-cta="buy" href="#final">Get started<\/a>[\s\S]*?<div class="vsl" id="vsl">/, "index.html: the video is no longer under Get started in \"Starting is four things, once.\"");
-  has(starting, /<h3 class="vsl-line">The questions owners ask before they sign up, answered\. Price included\. <span class="vsl-len">[\s\S]*?10:27/, "index.html: the owner's line or the length (10:27) above the video is gone");
-  assert.ok(starting.includes(`data-vsl="${V.playbackId}" data-vsl-poster="${V.poster.replace(/&/g, "&amp;")}"`), "index.html: the video or its poster differs from site.vsl in meta/content/site.mjs (keep both the same)");
-  has(html, /<script src="\/assets\/vsl\.js" defer><\/script>/, "index.html no longer loads assets/vsl.js");
+  has(starting, /data-cta="buy" href="#final">Get started<\/a>/, "index.html: Get started is gone from \"Starting is four things, once.\"");
+  hasNot(starting, /class="vsl-frame"|data-vsl=/, "index.html: the video is back under Get started, but the owner had it removed there (2026-12-02); the hero opens it");
+  has(html, /<script src="\/assets\/vsl\.js" defer><\/script>/, "index.html no longer loads assets/vsl.js (the hero's video needs it)");
   for (const p of LANDING.filter((x) => x.startsWith("customers/"))) {
     const page = read(p);
     has(page, /<section class="proof sec" id="report"[\s\S]*?<\/section>\s*<section class="proof sec vsl-sec" id="vsl"/, `${p}: the video is no longer right after the Gap Report section`);

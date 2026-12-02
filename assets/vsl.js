@@ -1,6 +1,6 @@
 /* The sales video (the VSL): Mux's hosted player, player.mux.com, in an iframe. The site's primary video. Shared by the
-   landing page (index.html: the hero opens it, and it plays under Get started in #starting) and the Meta ads pages
-   (/customers, after the Gap Report section; built by meta/tools/build.mjs from site.vsl in meta/content/site.mjs).
+   landing page (index.html: the hero opens it in the video dialog) and the Meta ads pages (/customers, where it plays
+   after the Gap Report section; built by meta/tools/build.mjs from site.vsl in meta/content/site.mjs).
 
    In the page, where it is (.vsl-frame):
      <div class="vsl-frame" data-vsl="PLAYBACK_ID" data-vsl-poster="POSTER_URL" data-vsl-title="TITLE">
