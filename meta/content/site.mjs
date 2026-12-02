@@ -86,8 +86,8 @@ export default {
   // - Mux, in its own section after the Gap Report section (placement "report"), the owner's line above it (copy.json,
   //   vsl): { type: "mux", playbackId, poster, length, placement: "report" }. Mux's hosted player (player.mux.com) comes
   //   in only when the visitor scrolls to it, plays muted with a "Tap for sound" button, inline on phones, with Mux Data
-  //   and its cookies off (../assets/vsl.js, shared with the master page's own copy of the video). poster: a full https
-  //   URL, or a path on this site. Chapters live on the Mux asset itself (../media/vsl/rempo-vsl-chapters.json).
+  //   and its cookies off (../assets/vsl.js, shared with the master page, whose hero opens the same video). poster: a
+  //   full https URL, or a path on this site. Chapters live on the Mux asset itself (../media/vsl/rempo-vsl-chapters.json).
   // - After booking (not built for Mux): { type: "mp4", src: "https://.../walkthrough.mp4", poster: "/assets/vsl-poster.webp",
   //   captions: "/assets/vsl.vtt", length: "2 minutes", placement: "booked" }
   //   or { type: "youtube", id: "VIDEO_ID", length: "2 minutes", placement: "booked" }
@@ -95,7 +95,7 @@ export default {
     type: "mux",
     playbackId: "NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo",
     // Mux's own frame at 10:22.6, until the branded thumbnail is at ../media/vsl/rempo-vsl-poster.jpg; then
-    // "/media/vsl/rempo-vsl-poster.jpg" here and in the master page's copy (index.html, #starting)
+    // "/media/vsl/rempo-vsl-poster.jpg" here and in the master page's hero (index.html, data-vsl-poster)
     poster: "https://image.mux.com/NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo/thumbnail.jpg?time=622.6",
     length: "10:27",
     placement: "report"

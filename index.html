@@ -1131,24 +1131,6 @@ html:not(.stages) .jstep:not(.on) .jcap{display:none}
 .start-foot{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:28px}
 .start-foot .keep{margin-top:0}
 .router a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--c-accent-text);text-decoration:underline 1.5px color-mix(in srgb,var(--c-accent) 45%,transparent);text-underline-offset:5px}
-/* The sales video, under Get started (assets/vsl.js, shared with /customers): the owner's line and the length, then
-   Mux's player. The poster comes in a screen away and the player only when the visitor reaches it, muted, with "Tap
-   for sound" top left, clear of the captions burned into the video. The player fades in once it has drawn the poster */
-.vsl{display:grid;gap:18px;max-width:880px;margin-top:56px}
-.vsl-line{font:700 clamp(21px,2.2vw,28px)/1.25 var(--f-display);font-stretch:var(--f-stretch-sm);color:var(--c-heading);text-wrap:balance}
-.vsl-len{display:inline-flex;align-items:center;gap:6px;margin-left:4px;padding:4px 10px 4px 8px;border-radius:999px;vertical-align:.18em;border:1px solid color-mix(in srgb,var(--c-accent) 55%,transparent);background:color-mix(in srgb,var(--c-accent) 8%,var(--c-bg));color:var(--c-accent-text);font:600 13px/1.2 var(--f-text);font-variant-numeric:tabular-nums;white-space:nowrap}
-.vsl-len .ic{width:11px;height:11px;fill:currentColor;stroke:none}
-.vsl-frame{position:relative;aspect-ratio:16 / 9;border-radius:24px;overflow:hidden;background:var(--c-ink-975);box-shadow:0 0 0 1px var(--c-line),0 30px 60px -34px color-mix(in srgb,var(--c-ink-975) 60%,transparent)}
-.vsl-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.vsl-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.vsl-frame .vsl-player{opacity:0;transition:opacity .35s var(--ease-out)}
-.vsl-frame.vsl-on .vsl-player{opacity:1}
-.vsl-sound{all:unset;box-sizing:border-box;position:absolute;inset:0;z-index:2;display:flex;align-items:flex-start;padding:16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.vsl-sound[hidden]{display:none}
-.vsl-sound span{display:inline-flex;align-items:center;gap:10px;padding:7px 16px 7px 7px;border-radius:999px;background:color-mix(in srgb,#fff 94%,transparent);color:var(--c-ink-950);font:600 15px/1 var(--f-text);white-space:nowrap;box-shadow:0 14px 30px -14px color-mix(in srgb,var(--c-ink-975) 80%,transparent)}
-.vsl-sound i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--c-grad-forward);color:var(--c-on-accent)}
-.vsl-sound .ic{width:18px;height:18px;stroke-width:2}
-.vsl-sound:focus-visible span{outline:2px solid var(--c-focus);outline-offset:3px}
 /* The VSL in the page's video dialog (the hero's click; assets/vsl.js): proof.css's dialog and stage, with Mux's player
    filling the stage. It has its own controls, so no shade over it */
 .vsl-stage::after{content:none}
@@ -1424,12 +1406,6 @@ li{text-wrap:pretty}
   .hero .cta-btns .btn-line,.final-copy .cta-btns .btn-line{min-height:48px;padding:0;border-radius:6px;background:none;box-shadow:none;color:var(--c-accent-text);font-size:16px;text-decoration:underline 1px color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:5px}
   /* The page's own buttons along the way: as wide as the thumb's reach */
   .cta-strip .btn,.start-foot > .btn{width:100%}
-  /* The sales video under Get started: the full text column, the sound button sized for a thumb */
-  .vsl{gap:14px;margin-top:40px}
-  .vsl-line{font-size:20px}
-  .vsl-frame{border-radius:16px}
-  .vsl-sound{padding:10px}
-  .vsl-sound span{gap:8px;min-height:44px;box-sizing:border-box;padding:6px 14px 6px 6px;font-size:14.5px}
 
   /* On a phone the street scene would land below the fold, away from the words it illustrates: it steps out, and the
      next section carries the story. (A lone sample review card in its place would read as a real testimonial.) */
@@ -2026,16 +2002,6 @@ li{text-wrap:pretty}
     <div class="start-foot">
       <ul class="chips keep" aria-label="What you keep"><li class="chip"><svg class="ic" aria-hidden="true" style="width:16px;height:16px"><use href="#i-check"/></svg>Keep your job software</li><li class="chip"><svg class="ic" aria-hidden="true" style="width:16px;height:16px"><use href="#i-check"/></svg>Keep your Google profile</li></ul>
       <a class="btn btn-primary" data-cta="buy" href="#final">Get started</a><p class="router"><a data-cta="try" href="#form">Rather talk it through first? Book a 15-minute call.</a></p>
-    </div>
-    <!-- The sales video (Mux, 10:27), under Get started: the questions owners ask before they sign up, price included.
-         assets/vsl.js brings in the poster a screen away and the player only when the visitor reaches it. The same video
-         is on /customers (site.vsl in meta/content/site.mjs); keep the playback ID and the poster the same in both -->
-    <div class="vsl" id="vsl">
-      <h3 class="vsl-line">The questions owners ask before they sign up, answered. Price included. <span class="vsl-len"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span aria-hidden="true">10:27</span><span class="sr-only">10 minutes 27 seconds</span></span></h3>
-      <div class="vsl-frame" data-vsl="NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo" data-vsl-poster="https://image.mux.com/NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo/thumbnail.jpg?time=622.6" data-vsl-title="Rempo video, 10:27: the questions owners ask before they sign up, answered">
-        <button type="button" class="vsl-sound" hidden><span><i><svg class="ic" aria-hidden="true"><use href="#i-volume-x"/></svg></i>Tap for sound</span></button>
-        <noscript><iframe src="https://player.mux.com/NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo?poster=https%3A%2F%2Fimage.mux.com%2FNFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo%2Fthumbnail.jpg%3Ftime%3D622.6&amp;disable-mux-data=true&amp;disable-cookies=true" title="Rempo video, 10:27: the questions owners ask before they sign up, answered" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></noscript>
-      </div>
     </div>
   </div>
 </section>
