@@ -1,6 +1,6 @@
 # The hero's story film
 
-A 1:53 animated film: **"Your reputation, as good as your work."** Until 2026-12-01 a click on the landing page's hero
+A 2:06 animated film: **"Your reputation, as good as your work."** Until 2026-12-01 a click on the landing page's hero
 picture (or, on a phone, the "Watch the story" link) opened it with sound and captions in the page's video dialog
 (`assets/proof.js`, the same player as the video testimonials). At the owner's request the hero now opens the VSL, the
 founder's video (`assets/vsl.js`), and the film is no longer on the page. It stays here and in `media/hero-video/`;
@@ -35,39 +35,70 @@ Plumbing". The job software is never named.
 
 | Path | What it is |
 |---|---|
-| `script.json` | The narration, one line per entry, with the voice settings and each statistic's source. The one place the words live |
-| `audio/narration.flac`, `audio/timings.json` | The voiceover as one track, and when each line and word is spoken (everything on screen is timed from this) |
+| `script.json` | The narration, one line per entry, and how it is performed: the tonality map (each scene's feeling, energy, pace, pitch level and direction; each line's words to land on, its direction and the pause after it), the voice settings and each statistic's source. The one place the words live |
+| `audio/narration.flac`, `audio/timings.json` | The voiceover as one track, when each line and word is spoken (the film's clock: the picture, the captions and the sound follow it), and its tonality report (each scene's pitch level, pace and loudness against the map) |
+| `audio/picture.json` | The narration the scenes were drawn to (the first voiceover's timing): every second written in `story.js` is a moment of it |
+| `src/warp.js`, `tools/clock.py` | The map from the film's clock to the picture's: every line and every word a scene is keyed to lands where the voiceover says it, and the picture runs smoothly in between, so it follows any read. `clock.py` is the same map for the sounds tied to a moment of the picture |
 | `audio/mix.wav` (not committed: `tools/mix.py` makes it) | The finished sound: the narration, a quiet music bed and a few effects, at -16.5 LUFS like the testimonial |
 | `src/` | The film itself: a page that draws any moment of it. `kit.js` (the 3D pieces in the style of the page's art), `town.js` (the town, the basement, the crew photo), `stage.js` (renderer, light, day and night), `story.js` (the shots), `ui.css` (the cards, the phone, the statistics, in the page's fonts and colours) |
-| `tools/voice.py` | Makes the voiceover with Kokoro |
+| `audio/narrator.flac`, `tools/narrator.py` | The narrator's voice: one reference read, designed from the casting brief with Qwen3-TTS VoiceDesign |
+| `tools/voice.py` | Performs the voiceover with Chatterbox in the narrator's voice, scene by scene from the tonality map, and checks every take with speech recognition |
 | `tools/mix.py` | Makes the music bed and the effects (synthesised, so nothing to license) and mixes them under the voice |
 | `tools/render.mjs` | Renders every frame in headless Chromium, checks that a fresh browser draws a sample of them the same, then encodes `../media/hero-video/` |
-| `rendered-from.json`, `tools/sources.mjs` | What the film in `../media/hero-video/` was rendered from (a hash of `src/`, `audio/timings.json` and `package-lock.json`). `npm test` fails while they differ, because the site would still be playing the film made before the change |
+| `rendered-from.json`, `tools/sources.mjs` | What the film in `../media/hero-video/` was rendered from (a hash of `src/`, `audio/timings.json`, `audio/picture.json` and `package-lock.json`). `npm test` fails while they differ, because the site would still be playing the film made before the change |
 | `tools/preview.mjs` | Single frames at chosen moments, for checking a change without rendering it all |
 | `tools/captions.mjs` | The WebVTT captions, from the voiceover's timing |
 
 ## The voice
 
-A male narrator, for an audience of trade owners: Kokoro-82M (Apache 2.0, voice `am_michael`, a little slower than its
-default), run on this machine through `kokoro-onnx`. No account and no API key; the model files come from the
-`kokoro-onnx` GitHub release. "Rempo" is respelled for the voice only (`voice.say` in `script.json`) so it is said
-REM-po. `--check` reads every clip back with speech recognition (Parakeet TDT 0.6B v2 through `sherpa-onnx`), fails if
-a word differs from the script, and stores when each word starts.
+The narration is performed, not read. The first voiceover (Kokoro-82M, 2026-11-13) read every line on its own at one
+speed: every scene sat within half a semitone of the same pitch, the gentle scene was the fastest, and 29 of 30
+sentences fell the same way. On 2026-12-02 the owner asked for a natural storyteller, still a man, from open-source
+voices, with the tonality as the main thing. So:
 
-To use another voice later (for example a voice actor or ElevenLabs), record the same lines, put them on one track as
-`audio/narration.flac` with each line's start and end (and, ideally, each word's) in `audio/timings.json` (the format
-`tools/voice.py` writes), then rerun the mix and the render: the scenes and the captions follow the new timing.
+- **The tonality map** (`script.json`): each scene's feeling, energy, pace (words a minute while speaking), pitch level
+  (semitones against the opening) and a direction in plain English; each line's words to land on, its own direction,
+  the pause after it and, where a pause belongs inside it, the text as read. The words themselves (`text`) are the
+  captions, word for word, under the claim rules.
+- **The narrator** (`audio/narrator.flac`, `tools/narrator.py`): a voice designed, not cloned, from the casting brief
+  (a man in his forties, a low, warm voice with a little grit, plainspoken American, a peer across the counter) with
+  Qwen3-TTS 12Hz 1.7B VoiceDesign (Apache 2.0). It belongs to no real person.
+- **The performance** (`tools/voice.py`): Chatterbox 0.1.7 (Resemble AI, MIT) reads each scene in one go in the
+  narrator's voice (the long scenes in two passages), with the scene's emotion and pace set from the map
+  (`voice.dials`: exaggeration, the emotion's intensity; tempo, how fast the narrator's reference read is played to
+  the voice, which sets the read's pace, as Chatterbox takes its pace from it; pitch, how far in semitones that
+  reference is moved, which sets the register: lower and closer for the night search, lifted for the turn to Rempo).
+  Where a line's `read` has "...", the beat is cut into the line. Each passage is read several times; a take whose words differ from the script
+  (speech recognition, Parakeet TDT 0.6B v2 through `sherpa-onnx`) is never used, and of the rest the one whose pitch
+  level, pace and loudness come closest to the map is kept (its seed in `voice.takes`). The lines go back together
+  with the map's pauses over a faint room tone, breaths kept.
+- **The check** (`audio/timings.json`, `tonality`): each scene's pitch level, pace and loudness against the map, and how
+  closely the read follows it across the story. `tests/unit/hero-video.test.mjs` fails if the read goes flat again.
+
+Everything runs on this machine's CPU, with no account and no API key; the models come from Hugging Face. Chatterbox
+marks the files it makes with Resemble AI's inaudible Perth watermark, which says the voice is synthetic.
+
+The picture follows the read's pace: the scenes were drawn to the first narration (`audio/picture.json`), and
+`src/warp.js` maps each moment of the film to the moment of the picture to draw, so every line and every word a scene
+is keyed to lands where the voice says it. The sounds tied to a moment of the picture follow the same map
+(`tools/clock.py`). To use another voice later (for example a voice actor), record the same lines, put them on one
+track as `audio/narration.flac` with each line's start and end and each word's start in `audio/timings.json` (the
+format `tools/voice.py` writes), then rerun the mix and the render: the picture, the captions and the sound follow.
 
 ## Rebuild it
 
 ```bash
 cd hero-video
 npm install                                   # three
-python3 -m venv .venv && .venv/bin/pip install kokoro-onnx soundfile numpy scipy librosa sherpa-onnx
-.venv/bin/python tools/voice.py --check       # only when the words or the voice change
+python3 -m venv .venv && .venv/bin/pip install chatterbox-tts==0.1.7 sherpa-onnx praat-parselmouth scipy
+.venv/bin/python tools/voice.py               # only when the words, the map or the voice change (about 10 minutes
+                                              # on 4 CPU cores; --audition 3 to try 3 more takes of every passage)
 .venv/bin/python tools/mix.py                 # the sound
 node tools/render.mjs                         # every frame (about an hour on 4 CPU cores), then ../media/hero-video/
 ```
+
+The narrator's voice is made once (`tools/narrator.py`, in its own environment: `pip install qwen-tts`), and only when
+the casting brief changes.
 
 For a change to the picture only (the scenes, not the words or the voice), `node tools/render.mjs --keep-sound` keeps
 each film's sound and length: the sound is copied, packet for packet, from the films already in `../media/hero-video/`,

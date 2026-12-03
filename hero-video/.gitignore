@@ -5,3 +5,4 @@ out/
 audio/lines/
 audio/mix.wav
 audio/narration.wav
+__pycache__/

@@ -1,5 +1,5 @@
 // What the film is made from: the scenes (src/), the voiceover's timing (audio/timings.json, which also makes the
-// captions) and the three.js version (package-lock.json). A change to any of them changes the film, and the site only
+// captions), the narration the scenes were drawn to (audio/picture.json) and the three.js version (package-lock.json). A change to any of them changes the film, and the site only
 // plays what tools/render.mjs last wrote to ../media/hero-video/. So render.mjs records their hash in
 // rendered-from.json, and tests/unit/hero-video.test.mjs fails while the two differ.
 import { createHash } from 'node:crypto';
@@ -9,7 +9,7 @@ const HERE = new URL('..', import.meta.url).pathname;
 
 export function sourceFiles() {
   const src = readdirSync(HERE + 'src', { recursive: true }).map((p) => 'src/' + p.split('\\').join('/'));
-  return [...src.filter((p) => statSync(HERE + p).isFile()), 'audio/timings.json', 'package-lock.json'].sort();
+  return [...src.filter((p) => statSync(HERE + p).isFile()), 'audio/timings.json', 'audio/picture.json', 'package-lock.json'].sort();
 }
 
 export function sourcesHash() {

@@ -183,6 +183,19 @@ test("2026-11-14: the Review Race lives in its own repository (Saasrelaunchdev/R
   }
 });
 
+test("2026-12-02: the story film's voiceover is performed by an open-source male voice, directed by the tonality map, and the picture follows its pace", () => {
+  const script = JSON.parse(read("hero-video/script.json"));
+  const t = JSON.parse(read("hero-video/audio/timings.json"));
+  assert.ok(Object.keys(script.scenes || {}).length >= 7 && script.casting, "hero-video/script.json: the tonality map (casting, scenes) is gone");
+  assert.equal(t.voice.narrator, "male", "hero-video/audio/timings.json: the narrator is no longer a male voice");
+  has(String(t.voice.license), /^(Apache-2\.0|MIT)$/, "hero-video/audio/timings.json: the voice is no longer an open-source model under a permissive license");
+  assert.ok(t.tonality && t.tonality.register_follow >= 0.5 && t.tonality.register_spread >= 1.5,
+    "hero-video/audio/timings.json: the voiceover no longer follows the tonality map (it reads flat again)");
+  has(read("hero-video/src/index.html"), /window\.seek = \(t\) => story\.update\(clock\.toPicture\(t\)\)/,
+    "hero-video/src/index.html: the picture no longer follows the voiceover's pace (src/warp.js)");
+  has(read("hero-video/tools/mix.py"), /from clock import film_time as F/, "hero-video/tools/mix.py: the sounds tied to the picture no longer follow the voiceover's pace");
+});
+
 test("2026-11-18: in the story film, the headlights of your van come on as the phone rings at your shop, not before", () => {
   const ring = read("hero-video/src/story.js").match(/\n  shot\([\d.]+, 'ringYours', \(t\) => \{([\s\S]*?)\n  \}\);/);
   assert.ok(ring, "hero-video/src/story.js: the shot where the phone rings at your shop (ringYours) is gone");
