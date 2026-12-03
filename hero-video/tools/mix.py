@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The hero video's sound: the narration, a quiet music bed that follows the story, and a few effects on the beats
 the picture shows (a phone ringing, a message arriving, a job marked complete). Everything is synthesised here, so
-there is no licence to track. The music ducks under the voice; the mix is set to -16 LUFS by tools/render.mjs.
+there is no licence to track. A sound tied to a word follows the voiceover (audio/timings.json); a sound tied to a moment
+of the picture is written at its second of the picture's timeline and placed by tools/clock.py, as the picture is. The music ducks under the voice; the mix is set to -16 LUFS by tools/render.mjs.
 
     .venv/bin/python tools/mix.py        # writes audio/mix.wav (48 kHz stereo, not committed) from audio/narration.flac and timings.json
 """
@@ -9,6 +10,7 @@ import json, os, re
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
+from clock import film_time as F  # a second of the picture's timeline -> when the film plays it (src/warp.js)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SR = 48000
@@ -160,17 +162,17 @@ def section(bus, start, end, chords, pad=0.05, arp=0.0, arp_oct=1, arp_step=0.5,
 def music():
     bus = np.zeros((N, 2))
     # day: the work, then the quiet
-    section(bus, 0.0, 11.6, ["C", "Am", "F", "G"], pad=0.045, arp=0.05, arp_step=0.5)
-    section(bus, 11.6, 24.6, ["Am", "F", "C", "Gsus"], pad=0.042, arp=0.035, arp_step=1.0)
+    section(bus, F(0.0), F(11.6), ["C", "Am", "F", "G"], pad=0.045, arp=0.05, arp_step=0.5)
+    section(bus, F(11.6), F(24.6), ["Am", "F", "C", "Gsus"], pad=0.042, arp=0.035, arp_step=1.0)
     # night: the leak, the search, the call that goes to them
-    section(bus, 24.6, 49.4, ["Am", "F", "Dm", "E"], pad=0.05, arp=0.028, arp_oct=0, arp_step=1.0, bass_g=0.08, pulse=0.05)
+    section(bus, F(24.6), F(49.4), ["Am", "F", "Dm", "E"], pad=0.05, arp=0.028, arp_oct=0, arp_step=1.0, bass_g=0.08, pulse=0.05)
     # the cost
-    section(bus, 49.4, 69.5, ["Am", "F", "C", "G"], pad=0.04, arp=0.0, bass_g=0.06)
+    section(bus, F(49.4), F(69.5), ["Am", "F", "C", "G"], pad=0.04, arp=0.0, bass_g=0.06)
     # Rempo, every customer asked, the next search
-    section(bus, 69.5, 107.1, ["C", "G", "Am", "F"], pad=0.045, arp=0.05, arp_oct=1, arp_step=0.5, bass_g=0.075, shaker=0.012)
+    section(bus, F(69.5), F(107.1), ["C", "G", "Am", "F"], pad=0.045, arp=0.05, arp_oct=1, arp_step=0.5, bass_g=0.075, shaker=0.012)
     # the close: F, G, then C held under the end card
-    section(bus, 107.1, 107.1 + BAR, ["Fmaj7"], pad=0.05, arp=0.045, arp_step=0.5)
-    t = 107.1 + BAR
+    section(bus, F(107.1), F(107.1) + BAR, ["Fmaj7"], pad=0.05, arp=0.045, arp_step=0.5)
+    t = F(107.1) + BAR
     for nm in ["C3", "E3", "G3", "C4"]:
         put(bus, t, pad_note(hz(nm) * 2, DUR - t + 0.5, 0.05))
     put(bus, t, bass(hz("C2"), DUR - t, 0.08))
@@ -258,29 +260,29 @@ def effects():
     put(bus, w("A2", "Furnaces"), pop(0.045), pan=-0.2)
     put(bus, w("A2", "Leaks"), pop(0.045), pan=0.2)
     put(bus, cu + 0.5, pop(0.04), pan=-0.1)
-    put(bus, 12.9, whoosh(0.5, 0.025), pan=-0.2)
+    put(bus, F(12.9), whoosh(0.5, 0.025), pan=-0.2)
     for i, word in enumerate(["dinner", "kids", "life"]):
         put(bus, w("B2", word) - 0.05, pop(0.04), pan=[-0.4, -0.5, 0.4][i])
     put(bus, s("B3") + 0.1, ring(0.85, 0.035), pan=-0.5)
-    put(bus, 24.15, whoosh(0.8, 0.045, up=False))
+    put(bus, F(24.15), whoosh(0.8, 0.045, up=False))
     for k in range(9):
-        put(bus, 25.2 + k * 0.625 + 0.37, drip(0.03), pan=0.3)
-    put(bus, 31.2, whoosh(0.6, 0.035))
+        put(bus, F(25.2 + k * 0.625 + 0.37), drip(0.03), pan=0.3)
+    put(bus, F(31.2), whoosh(0.6, 0.035))
     for k in range(15):
-        put(bus, 31.5 + k * 0.08 + rng.uniform(0, 0.015), tick(0.025), pan=0.15)
+        put(bus, F(31.5 + k * 0.08) + rng.uniform(0, 0.015), tick(0.025), pan=0.15)
     for t_ in (s("C3"), w("C3", "newest"), w("C4", "two") - 0.1):
         put(bus, t_, tick(0.02))
     call = w("C5", "calls")
     put(bus, call, tick(0.03))
     put(bus, call + 0.45, ringback(1.3, 0.02))
-    put(bus, 47.35, ring(2.2, 0.045), pan=0.4)
-    put(bus, 49.25, whoosh(0.7, 0.04))
+    put(bus, F(47.35), ring(2.2, 0.045), pan=0.4)
+    put(bus, F(49.25), whoosh(0.7, 0.04))
     put(bus, s("D2") - 0.25, whoosh(0.5, 0.025))
-    put(bus, 58.4, whoosh(0.6, 0.03, up=False))
+    put(bus, F(58.4), whoosh(0.6, 0.03, up=False))
     put(bus, w("D3", "never", 1) - 0.2, whoosh(1.2, 0.025))
-    put(bus, 65.45, whoosh(0.5, 0.035))
+    put(bus, F(65.45), whoosh(0.5, 0.035))
     put(bus, w("D4", "proof") - 0.25, pop(0.035), pan=0.5)
-    put(bus, 70.55, chime(["C5", "E5", "G5", "C6"], 0.045, step=0.09, decay=1.1))
+    put(bus, F(70.55), chime(["C5", "E5", "G5", "C6"], 0.045, step=0.09, decay=1.1))
     put(bus, w("E2", "connect") + 0.7, tick(0.035), pan=-0.3)
     put(bus, w("E3", "complete"), chime(["G5", "C6"], 0.04, step=0.1, decay=0.6), pan=-0.4)
     put(bus, w("E3", "photo") - 0.4, chime(["E6", "A6"], 0.035, step=0.12, decay=0.35), pan=0.4)
@@ -290,13 +292,13 @@ def effects():
         put(bus, s("E5") + 0.15 + i * 0.32 + 0.5, chime([nm], 0.025, decay=0.5), pan=-0.6 + i * 0.3)
     for k in range(3):
         put(bus, s("F1") + 0.1 + k * 0.35, pop(0.03), pan=-0.4 + k * 0.4)
-    put(bus, 99.1, whoosh(0.8, 0.04, up=False))
+    put(bus, F(99.1), whoosh(0.8, 0.04, up=False))
     put(bus, w("F2", "searches"), whoosh(0.5, 0.03))
-    put(bus, 104.35, tick(0.03))
-    put(bus, 104.8, ringback(0.65, 0.02))
-    put(bus, 105.5, ring(0.95, 0.045), pan=-0.4)
-    put(bus, 106.8, whoosh(0.7, 0.04))
-    put(bus, 109.7, chime(["G5", "C6", "E6"], 0.03, step=0.14, decay=1.4))
+    put(bus, F(104.35), tick(0.03))
+    put(bus, F(104.8), ringback(0.65, 0.02))
+    put(bus, F(105.5), ring(0.95, 0.045), pan=-0.4)
+    put(bus, F(106.8), whoosh(0.7, 0.04))
+    put(bus, F(109.7), chime(["G5", "C6", "E6"], 0.03, step=0.14, decay=1.4))
     return bus
 
 
@@ -313,7 +315,7 @@ def reverb(x, secs=2.0, wet=0.22):
 
 
 MUSIC, FX = 0.13, 0.8      # the bed sits about 17 dB under the voice, 14 dB in the pauses
-TARGET = "I=-16.5:TP=-1.5:LRA=7"   # as loud as the testimonial on the same page (-16.8 LUFS)
+TARGET = "I=-16.5:TP=-1.5:LRA=10"  # as loud as the testimonial on the same page (-16.8 LUFS); room for the quiet scenes
 
 
 def ffmpeg(args):
@@ -322,10 +324,11 @@ def ffmpeg(args):
 
 
 def compress_voice(v):
-    """Even out the voice so the mix can reach web loudness without clipping its peaks."""
+    """Even out the voice a little, so the mix reaches web loudness without clipping its peaks. Gently (2:1): the read
+    is performed, and its hushed scenes must stay hushed."""
     tmp = os.path.join(ROOT, "out", "voice-pre.wav")
     sf.write(tmp, v.astype(np.float32), SR, subtype="FLOAT")
-    ffmpeg(["-i", tmp, "-af", "acompressor=threshold=0.08:ratio=3:attack=4:release=140:knee=3:makeup=1.6", os.path.join(ROOT, "out", "voice-comp.wav")])
+    ffmpeg(["-i", tmp, "-af", "acompressor=threshold=0.1:ratio=2:attack=8:release=220:knee=4:makeup=1.35", os.path.join(ROOT, "out", "voice-comp.wav")])
     out, _ = sf.read(os.path.join(ROOT, "out", "voice-comp.wav"), dtype="float64")
     return out[: len(v)]
 

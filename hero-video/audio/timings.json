@@ -1,23 +1,183 @@
 {
  "voice": {
-  "engine": "kokoro-onnx 0.6 (Kokoro-82M v1.0)",
-  "voice": "am_michael",
-  "speed": 0.86,
-  "lang": "en-us",
-  "sentencePause": 0.32,
-  "clausePause": 0.14,
-  "say": {
-   "Rempo": "Remmpo"
+  "narrator": "male",
+  "engine": "Chatterbox 0.1.7 (Resemble AI, 0.5B), run on the CPU",
+  "license": "MIT",
+  "model": "ResembleAI/chatterbox",
+  "reference": "audio/narrator.flac",
+  "designedWith": "Qwen3-TTS 12Hz 1.7B VoiceDesign (Apache 2.0), from the casting brief and the opening's direction, seed 7 (tools/narrator.py)",
+  "dials": {
+   "work": {
+    "exaggeration": 0.55,
+    "tempo": 0.79,
+    "pitch": 0.0,
+    "cfg": 0.5
+   },
+   "quiet": {
+    "exaggeration": 0.4,
+    "tempo": 0.58,
+    "pitch": -0.4,
+    "cfg": 0.35
+   },
+   "search": {
+    "exaggeration": 0.4,
+    "tempo": 0.65,
+    "pitch": -1.5,
+    "cfg": 0.35
+   },
+   "cost": {
+    "exaggeration": 0.35,
+    "tempo": 0.52,
+    "pitch": 0.0,
+    "cfg": 0.4
+   },
+   "rempo": {
+    "exaggeration": 0.85,
+    "tempo": 0.6,
+    "pitch": 0.4,
+    "cfg": 0.5
+   },
+   "after": {
+    "exaggeration": 0.55,
+    "tempo": 0.7,
+    "pitch": -0.3,
+    "cfg": 0.45
+   },
+   "close": {
+    "exaggeration": 0.4,
+    "tempo": 0.78,
+    "pitch": -0.5,
+    "cfg": 0.3
+   }
+  },
+  "passages": {
+   "search": [
+    [
+     "C1",
+     "C2"
+    ],
+    [
+     "C3",
+     "C4",
+     "C5"
+    ]
+   ],
+   "cost": [
+    [
+     "D1",
+     "D2"
+    ],
+    [
+     "D3",
+     "D4"
+    ]
+   ],
+   "rempo": [
+    [
+     "E1",
+     "E2"
+    ],
+    [
+     "E3",
+     "E4",
+     "E5"
+    ]
+   ]
+  },
+  "say": {},
+  "roomToneDb": -62,
+  "takes": {
+   "work": 1149,
+   "quiet": 1065,
+   "search.1": 1298,
+   "search.2": 1104,
+   "cost.1": 1175,
+   "cost.2": 1078,
+   "rempo.1": 1091,
+   "rempo.2": 1285,
+   "after": 1162,
+   "close": 1065
   }
  },
  "sampleRate": 24000,
- "duration": 112.98,
+ "duration": 125.77,
+ "tonality": {
+  "scenes": {
+   "work": {
+    "register": 0.0,
+    "register_target": 0,
+    "wpm": 149,
+    "wpm_target": 150,
+    "loudness": 0.0,
+    "energy": 3,
+    "f0": 114.1
+   },
+   "quiet": {
+    "register": -0.73,
+    "register_target": -1,
+    "wpm": 142,
+    "wpm_target": 135,
+    "loudness": 0.35,
+    "energy": 2,
+    "f0": 109.4
+   },
+   "search": {
+    "register": -2.11,
+    "register_target": -2,
+    "wpm": 138,
+    "wpm_target": 140,
+    "loudness": 0.63,
+    "energy": 2,
+    "f0": 101.0
+   },
+   "cost": {
+    "register": -0.99,
+    "register_target": -1,
+    "wpm": 150,
+    "wpm_target": 140,
+    "loudness": 0.43,
+    "energy": 2,
+    "f0": 107.8
+   },
+   "rempo": {
+    "register": 1.25,
+    "register_target": 1,
+    "wpm": 169,
+    "wpm_target": 155,
+    "loudness": 1.64,
+    "energy": 4,
+    "f0": 122.6
+   },
+   "after": {
+    "register": 0.06,
+    "register_target": 0,
+    "wpm": 143,
+    "wpm_target": 145,
+    "loudness": 0.88,
+    "energy": 3,
+    "f0": 114.5
+   },
+   "close": {
+    "register": -1.34,
+    "register_target": -1,
+    "wpm": 122,
+    "wpm_target": 120,
+    "loudness": -0.48,
+    "energy": 2,
+    "f0": 105.6
+   }
+  },
+  "register_spread": 3.36,
+  "register_follow": 0.99,
+  "pace_follow": 0.9,
+  "energy_follow": 0.69
+ },
  "lines": [
   {
    "id": "A1",
    "scene": "work",
    "start": 1.6,
-   "end": 3.36,
+   "end": 3.47,
    "text": "Your crew does great work.",
    "words": [
     {
@@ -34,1216 +194,1216 @@
     },
     {
      "w": "great",
-     "t": 2.56
+     "t": 2.64
     },
     {
      "w": "work.",
-     "t": 2.8
+     "t": 2.88
     }
    ]
   },
   {
    "id": "A2",
    "scene": "work",
-   "start": 3.71,
-   "end": 11.05,
+   "start": 3.92,
+   "end": 10.88,
    "text": "Furnaces fixed the same day. Leaks found on the first visit. Customers who'd recommend you to anyone.",
    "words": [
     {
      "w": "Furnaces",
-     "t": 3.71
+     "t": 4.16
     },
     {
      "w": "fixed",
-     "t": 4.51
+     "t": 4.88
     },
     {
      "w": "the",
-     "t": 4.91
+     "t": 5.28
     },
     {
      "w": "same",
-     "t": 5.15
+     "t": 5.44
     },
     {
      "w": "day.",
-     "t": 5.47
+     "t": 5.76
     },
     {
      "w": "Leaks",
-     "t": 6.19
+     "t": 6.4
     },
     {
      "w": "found",
-     "t": 6.75
+     "t": 6.88
     },
     {
      "w": "on",
-     "t": 7.07
+     "t": 7.2
     },
     {
      "w": "the",
-     "t": 7.31
+     "t": 7.36
     },
     {
      "w": "first",
-     "t": 7.47
+     "t": 7.52
     },
     {
      "w": "visit.",
-     "t": 7.71
+     "t": 7.76
     },
     {
      "w": "Customers",
-     "t": 8.59
+     "t": 8.56
     },
     {
      "w": "who'd",
-     "t": 9.31
+     "t": 9.12
     },
     {
      "w": "recommend",
-     "t": 9.63
+     "t": 9.44
     },
     {
      "w": "you",
-     "t": 10.11
+     "t": 9.92
     },
     {
      "w": "to",
-     "t": 10.27
+     "t": 10.08
     },
     {
      "w": "anyone.",
-     "t": 10.43
+     "t": 10.24
     }
    ]
   },
   {
    "id": "B1",
    "scene": "quiet",
-   "start": 11.95,
-   "end": 14.39,
+   "start": 11.88,
+   "end": 15.37,
    "text": "But a happy customer is a quiet one.",
    "words": [
     {
      "w": "But",
-     "t": 11.95
+     "t": 12.04
     },
     {
      "w": "a",
-     "t": 12.19
+     "t": 12.28
     },
     {
      "w": "happy",
-     "t": 12.35
+     "t": 12.44
     },
     {
      "w": "customer",
-     "t": 12.67
+     "t": 12.92
     },
     {
      "w": "is",
-     "t": 13.31
+     "t": 13.72
     },
     {
      "w": "a",
-     "t": 13.47
+     "t": 13.96
     },
     {
      "w": "quiet",
-     "t": 13.63
+     "t": 14.2
     },
     {
      "w": "one.",
-     "t": 14.11
+     "t": 14.76
     }
    ]
   },
   {
    "id": "B2",
    "scene": "quiet",
-   "start": 14.84,
-   "end": 20.0,
+   "start": 15.97,
+   "end": 23.34,
    "text": "They mean to leave a review. Then dinner happens, the kids happen, life happens.",
    "words": [
     {
      "w": "They",
-     "t": 14.84
+     "t": 16.21
     },
     {
      "w": "mean",
-     "t": 15.08
+     "t": 16.45
     },
     {
      "w": "to",
-     "t": 15.32
+     "t": 16.85
     },
     {
      "w": "leave",
-     "t": 15.4
+     "t": 17.01
     },
     {
      "w": "a",
-     "t": 15.64
+     "t": 17.41
     },
     {
      "w": "review.",
-     "t": 15.8
+     "t": 17.57
     },
     {
      "w": "Then",
-     "t": 16.76
+     "t": 18.93
     },
     {
      "w": "dinner",
-     "t": 17.08
+     "t": 19.33
     },
     {
      "w": "happens,",
-     "t": 17.48
+     "t": 19.81
     },
     {
      "w": "the",
-     "t": 18.04
+     "t": 20.69
     },
     {
      "w": "kids",
-     "t": 18.2
+     "t": 20.85
     },
     {
      "w": "happen,",
-     "t": 18.6
+     "t": 21.33
     },
     {
      "w": "life",
-     "t": 19.08
+     "t": 22.05
     },
     {
      "w": "happens.",
-     "t": 19.4
+     "t": 22.53
     }
    ]
   },
   {
    "id": "B3",
    "scene": "quiet",
-   "start": 20.4,
-   "end": 24.12,
+   "start": 23.84,
+   "end": 27.81,
    "text": "And by then, everyone at the shop is on to the next call.",
    "words": [
     {
      "w": "And",
-     "t": 20.4
+     "t": 23.84
     },
     {
      "w": "by",
-     "t": 20.64
+     "t": 24.16
     },
     {
      "w": "then,",
-     "t": 20.96
+     "t": 24.4
     },
     {
      "w": "everyone",
-     "t": 21.52
+     "t": 25.04
     },
     {
      "w": "at",
-     "t": 22.0
+     "t": 25.52
     },
     {
      "w": "the",
-     "t": 22.16
+     "t": 25.68
     },
     {
      "w": "shop",
-     "t": 22.32
+     "t": 25.84
     },
     {
      "w": "is",
-     "t": 22.64
+     "t": 26.16
     },
     {
      "w": "on",
-     "t": 22.88
+     "t": 26.4
     },
     {
      "w": "to",
-     "t": 23.12
+     "t": 26.64
     },
     {
      "w": "the",
-     "t": 23.28
+     "t": 26.8
     },
     {
      "w": "next",
-     "t": 23.44
+     "t": 27.04
     },
     {
      "w": "call.",
-     "t": 23.6
+     "t": 27.28
     }
    ]
   },
   {
    "id": "C1",
    "scene": "search",
-   "start": 25.12,
-   "end": 29.95,
+   "start": 28.91,
+   "end": 34.735,
    "text": "Tonight, a homeowner across town finds water on her basement floor.",
    "words": [
     {
      "w": "Tonight,",
-     "t": 25.12
+     "t": 29.15
     },
     {
      "w": "a",
-     "t": 25.76
+     "t": 29.95
     },
     {
      "w": "homeowner",
-     "t": 25.92
+     "t": 30.19
     },
     {
      "w": "across",
-     "t": 26.64
+     "t": 30.91
     },
     {
      "w": "town",
-     "t": 27.12
+     "t": 31.47
     },
     {
      "w": "finds",
-     "t": 27.76
+     "t": 32.19
     },
     {
      "w": "water",
-     "t": 28.16
+     "t": 32.67
     },
     {
      "w": "on",
-     "t": 28.64
+     "t": 33.15
     },
     {
      "w": "her",
-     "t": 28.88
+     "t": 33.39
     },
     {
      "w": "basement",
-     "t": 29.04
+     "t": 33.55
     },
     {
      "w": "floor.",
-     "t": 29.52
+     "t": 34.11
     }
    ]
   },
   {
    "id": "C2",
    "scene": "search",
-   "start": 30.35,
-   "end": 33.12,
+   "start": 35.235,
+   "end": 38.415,
    "text": "She grabs her phone and searches for a plumber.",
    "words": [
     {
      "w": "She",
-     "t": 30.35
+     "t": 35.395
     },
     {
      "w": "grabs",
-     "t": 30.59
+     "t": 35.635
     },
     {
      "w": "her",
-     "t": 30.99
+     "t": 36.035
     },
     {
      "w": "phone",
-     "t": 31.23
+     "t": 36.275
     },
     {
      "w": "and",
-     "t": 31.63
+     "t": 36.675
     },
     {
      "w": "searches",
-     "t": 31.87
+     "t": 36.915
     },
     {
      "w": "for",
-     "t": 32.27
+     "t": 37.395
     },
     {
      "w": "a",
-     "t": 32.43
+     "t": 37.555
     },
     {
      "w": "plumber.",
-     "t": 32.59
+     "t": 37.715
     }
    ]
   },
   {
    "id": "C3",
    "scene": "search",
-   "start": 33.72,
-   "end": 40.09,
+   "start": 39.115,
+   "end": 46.425,
    "text": "Your shop has the better rating. But your newest review is five months old, with no reply.",
    "words": [
     {
      "w": "Your",
-     "t": 33.72
+     "t": 39.115
     },
     {
      "w": "shop",
-     "t": 34.04
+     "t": 39.515
     },
     {
      "w": "has",
-     "t": 34.44
+     "t": 40.075
     },
     {
      "w": "the",
-     "t": 34.68
+     "t": 40.315
     },
     {
      "w": "better",
-     "t": 34.92
+     "t": 40.555
     },
     {
      "w": "rating.",
-     "t": 35.16
+     "t": 40.875
     },
     {
      "w": "But",
-     "t": 36.12
+     "t": 41.915
     },
     {
      "w": "your",
-     "t": 36.36
+     "t": 42.155
     },
     {
      "w": "newest",
-     "t": 36.6
+     "t": 42.395
     },
     {
      "w": "review",
-     "t": 37.0
+     "t": 42.875
     },
     {
      "w": "is",
-     "t": 37.56
+     "t": 43.435
     },
     {
      "w": "five",
-     "t": 37.72
+     "t": 43.675
     },
     {
      "w": "months",
-     "t": 38.12
+     "t": 44.155
     },
     {
      "w": "old,",
-     "t": 38.52
+     "t": 44.555
     },
     {
      "w": "with",
-     "t": 39.0
+     "t": 45.195
     },
     {
      "w": "no",
-     "t": 39.24
+     "t": 45.435
     },
     {
      "w": "reply.",
-     "t": 39.4
+     "t": 45.675
     }
    ]
   },
   {
    "id": "C4",
    "scene": "search",
-   "start": 40.54,
-   "end": 45.35,
+   "start": 46.925,
+   "end": 52.78,
    "text": "The shop down the road got one two days ago, and answered every review.",
    "words": [
     {
      "w": "The",
-     "t": 40.54
+     "t": 47.165
     },
     {
      "w": "shop",
-     "t": 40.78
+     "t": 47.485
     },
     {
      "w": "down",
-     "t": 41.18
+     "t": 47.885
     },
     {
      "w": "the",
-     "t": 41.34
+     "t": 48.205
     },
     {
      "w": "road",
-     "t": 41.5
+     "t": 48.365
     },
     {
      "w": "got",
-     "t": 41.9
+     "t": 48.765
     },
     {
      "w": "one",
-     "t": 42.06
+     "t": 49.005
     },
     {
      "w": "two",
-     "t": 42.46
+     "t": 49.485
     },
     {
      "w": "days",
-     "t": 42.62
+     "t": 49.805
     },
     {
      "w": "ago,",
-     "t": 42.94
+     "t": 50.125
     },
     {
      "w": "and",
-     "t": 43.58
+     "t": 50.765
     },
     {
      "w": "answered",
-     "t": 43.82
+     "t": 51.005
     },
     {
      "w": "every",
-     "t": 44.46
+     "t": 51.645
     },
     {
      "w": "review.",
-     "t": 44.7
+     "t": 51.965
     }
    ]
   },
   {
    "id": "C5",
    "scene": "search",
-   "start": 45.85,
-   "end": 46.99,
+   "start": 54.08,
+   "end": 55.33,
    "text": "She calls them.",
    "words": [
     {
      "w": "She",
-     "t": 45.85
+     "t": 54.32
     },
     {
      "w": "calls",
-     "t": 46.25
+     "t": 54.56
     },
     {
      "w": "them.",
-     "t": 46.57
+     "t": 54.8
     }
    ]
   },
   {
    "id": "D1",
    "scene": "cost",
-   "start": 48.19,
-   "end": 52.29,
+   "start": 56.73,
+   "end": 61.73,
    "text": "Three out of four people look for reviews from the last three months.",
    "words": [
     {
      "w": "Three",
-     "t": 48.19
+     "t": 56.73
     },
     {
      "w": "out",
-     "t": 48.67
+     "t": 57.29
     },
     {
      "w": "of",
-     "t": 48.91
+     "t": 57.45
     },
     {
      "w": "four",
-     "t": 49.07
+     "t": 57.77
     },
     {
      "w": "people",
-     "t": 49.47
+     "t": 58.25
     },
     {
      "w": "look",
-     "t": 49.71
+     "t": 58.57
     },
     {
      "w": "for",
-     "t": 50.03
+     "t": 58.97
     },
     {
      "w": "reviews",
-     "t": 50.19
+     "t": 59.21
     },
     {
      "w": "from",
-     "t": 50.83
+     "t": 59.93
     },
     {
      "w": "the",
-     "t": 51.07
+     "t": 60.17
     },
     {
      "w": "last",
-     "t": 51.23
+     "t": 60.33
     },
     {
      "w": "three",
-     "t": 51.47
+     "t": 60.65
     },
     {
      "w": "months.",
-     "t": 51.79
+     "t": 60.97
     }
    ]
   },
   {
    "id": "D2",
    "scene": "cost",
-   "start": 52.69,
-   "end": 58.11,
+   "start": 62.18,
+   "end": 67.55,
    "text": "And four in five lean toward a business that replies to all its reviews.",
    "words": [
     {
      "w": "And",
-     "t": 52.69
+     "t": 62.34
     },
     {
      "w": "four",
-     "t": 52.93
+     "t": 62.58
     },
     {
      "w": "in",
-     "t": 53.33
+     "t": 62.9
     },
     {
      "w": "five",
-     "t": 53.49
+     "t": 63.3
     },
     {
      "w": "lean",
-     "t": 53.89
+     "t": 63.7
     },
     {
      "w": "toward",
-     "t": 54.61
+     "t": 64.1
     },
     {
      "w": "a",
-     "t": 55.01
+     "t": 64.42
     },
     {
      "w": "business",
-     "t": 55.17
+     "t": 64.58
     },
     {
      "w": "that",
-     "t": 55.73
+     "t": 65.14
     },
     {
      "w": "replies",
-     "t": 55.97
+     "t": 65.38
     },
     {
      "w": "to",
-     "t": 56.61
+     "t": 65.94
     },
     {
      "w": "all",
-     "t": 56.77
+     "t": 66.18
     },
     {
      "w": "its",
-     "t": 57.09
+     "t": 66.42
     },
     {
      "w": "reviews.",
-     "t": 57.33
+     "t": 66.66
     }
    ]
   },
   {
    "id": "D3",
    "scene": "cost",
-   "start": 58.81,
-   "end": 65.14,
+   "start": 68.35,
+   "end": 74.875,
    "text": "So every great job that never becomes a review is proof you earned, and never got to use.",
    "words": [
     {
      "w": "So",
-     "t": 58.81
+     "t": 68.59
     },
     {
      "w": "every",
-     "t": 59.21
+     "t": 68.83
     },
     {
      "w": "great",
-     "t": 59.53
+     "t": 69.23
     },
     {
      "w": "job",
-     "t": 59.77
+     "t": 69.55
     },
     {
      "w": "that",
-     "t": 60.33
+     "t": 70.03
     },
     {
      "w": "never",
-     "t": 60.57
+     "t": 70.27
     },
     {
      "w": "becomes",
-     "t": 60.81
+     "t": 70.59
     },
     {
      "w": "a",
-     "t": 61.29
+     "t": 70.99
     },
     {
      "w": "review",
-     "t": 61.45
+     "t": 71.15
     },
     {
      "w": "is",
-     "t": 62.01
+     "t": 71.71
     },
     {
      "w": "proof",
-     "t": 62.17
+     "t": 71.95
     },
     {
      "w": "you",
-     "t": 62.65
+     "t": 72.43
     },
     {
      "w": "earned,",
-     "t": 62.81
+     "t": 72.59
     },
     {
      "w": "and",
-     "t": 63.61
+     "t": 73.23
     },
     {
      "w": "never",
-     "t": 63.85
+     "t": 73.39
     },
     {
      "w": "got",
-     "t": 64.09
+     "t": 73.71
     },
     {
      "w": "to",
-     "t": 64.33
+     "t": 73.95
     },
     {
      "w": "use.",
-     "t": 64.57
+     "t": 74.19
     }
    ]
   },
   {
    "id": "D4",
    "scene": "cost",
-   "start": 65.64,
-   "end": 68.68,
+   "start": 75.575,
+   "end": 80.665,
    "text": "You did the better work. They just had the proof.",
    "words": [
     {
      "w": "You",
-     "t": 65.64
+     "t": 75.895
     },
     {
      "w": "did",
-     "t": 65.88
+     "t": 76.135
     },
     {
      "w": "the",
-     "t": 66.12
+     "t": 76.375
     },
     {
      "w": "better",
-     "t": 66.36
+     "t": 76.615
     },
     {
      "w": "work.",
-     "t": 66.6
+     "t": 77.175
     },
     {
      "w": "They",
-     "t": 67.32
+     "t": 79.015
     },
     {
      "w": "just",
-     "t": 67.56
+     "t": 79.255
     },
     {
      "w": "had",
-     "t": 67.72
+     "t": 79.575
     },
     {
      "w": "the",
-     "t": 67.96
+     "t": 79.735
     },
     {
      "w": "proof.",
-     "t": 68.12
+     "t": 79.895
     }
    ]
   },
   {
    "id": "E1",
    "scene": "rempo",
-   "start": 69.78,
-   "end": 72.56,
+   "start": 81.965,
+   "end": 84.145,
    "text": "Rempo runs your Google reviews for you.",
    "words": [
     {
      "w": "Rempo",
-     "t": 69.78
+     "t": 81.965
     },
     {
      "w": "runs",
-     "t": 70.58
+     "t": 82.525
     },
     {
      "w": "your",
-     "t": 70.9
+     "t": 82.685
     },
     {
      "w": "Google",
-     "t": 71.14
+     "t": 82.845
     },
     {
      "w": "reviews",
-     "t": 71.62
+     "t": 83.165
     },
     {
      "w": "for",
-     "t": 72.1
+     "t": 83.645
     },
     {
      "w": "you.",
-     "t": 72.26
+     "t": 83.725
     }
    ]
   },
   {
    "id": "E2",
    "scene": "rempo",
-   "start": 73.16,
-   "end": 76.85,
+   "start": 84.745,
+   "end": 88.76,
    "text": "We connect to the software you already log jobs in.",
    "words": [
     {
      "w": "We",
-     "t": 73.16
+     "t": 84.905
     },
     {
      "w": "connect",
-     "t": 73.4
+     "t": 85.145
     },
     {
      "w": "to",
-     "t": 73.72
+     "t": 85.625
     },
     {
      "w": "the",
-     "t": 73.88
+     "t": 85.785
     },
     {
      "w": "software",
-     "t": 74.04
+     "t": 85.945
     },
     {
      "w": "you",
-     "t": 74.92
+     "t": 86.665
     },
     {
      "w": "already",
-     "t": 75.16
+     "t": 86.905
     },
     {
      "w": "log",
-     "t": 75.64
+     "t": 87.465
     },
     {
      "w": "jobs",
-     "t": 76.12
+     "t": 87.945
     },
     {
      "w": "in.",
-     "t": 76.52
+     "t": 88.345
     }
    ]
   },
   {
    "id": "E3",
    "scene": "rempo",
-   "start": 77.3,
-   "end": 86.06,
+   "start": 89.21,
+   "end": 97.895,
    "text": "When a job is marked complete, your customer gets a thank-you with your crew's photo and their first name. Then one reminder.",
    "words": [
     {
      "w": "When",
-     "t": 77.3
+     "t": 89.21
     },
     {
      "w": "a",
-     "t": 77.54
+     "t": 89.53
     },
     {
      "w": "job",
-     "t": 77.7
+     "t": 89.61
     },
     {
      "w": "is",
-     "t": 78.1
+     "t": 89.93
     },
     {
      "w": "marked",
-     "t": 78.34
+     "t": 90.09
     },
     {
      "w": "complete,",
-     "t": 78.82
+     "t": 90.65
     },
     {
      "w": "your",
-     "t": 79.78
+     "t": 91.45
     },
     {
      "w": "customer",
-     "t": 79.94
+     "t": 91.61
     },
     {
      "w": "gets",
-     "t": 80.58
+     "t": 92.17
     },
     {
      "w": "a",
-     "t": 80.82
+     "t": 92.41
     },
     {
      "w": "thank-you",
-     "t": 80.98
+     "t": 92.57
     },
     {
      "w": "with",
-     "t": 81.62
+     "t": 93.05
     },
     {
      "w": "your",
-     "t": 81.78
+     "t": 93.21
     },
     {
      "w": "crew's",
-     "t": 81.94
+     "t": 93.37
     },
     {
      "w": "photo",
-     "t": 82.5
+     "t": 93.93
     },
     {
      "w": "and",
-     "t": 83.06
+     "t": 94.41
     },
     {
      "w": "their",
-     "t": 83.3
+     "t": 94.65
     },
     {
      "w": "first",
-     "t": 83.62
+     "t": 95.05
     },
     {
      "w": "name.",
-     "t": 83.94
+     "t": 95.29
     },
     {
      "w": "Then",
-     "t": 84.74
+     "t": 96.17
     },
     {
      "w": "one",
-     "t": 85.06
+     "t": 96.73
     },
     {
      "w": "reminder.",
-     "t": 85.3
+     "t": 97.05
     }
    ]
   },
   {
    "id": "E4",
    "scene": "rempo",
-   "start": 86.56,
-   "end": 90.17,
+   "start": 98.395,
+   "end": 101.81,
    "text": "Every review gets a reply, written for that review.",
    "words": [
     {
      "w": "Every",
-     "t": 86.56
+     "t": 98.555
     },
     {
      "w": "review",
-     "t": 86.96
+     "t": 98.955
     },
     {
      "w": "gets",
-     "t": 87.44
+     "t": 99.435
     },
     {
      "w": "a",
-     "t": 87.76
+     "t": 99.675
     },
     {
      "w": "reply,",
-     "t": 87.92
+     "t": 99.835
     },
     {
      "w": "written",
-     "t": 88.72
+     "t": 100.475
     },
     {
      "w": "for",
-     "t": 89.2
+     "t": 100.875
     },
     {
      "w": "that",
-     "t": 89.36
+     "t": 101.035
     },
     {
      "w": "review.",
-     "t": 89.52
+     "t": 101.195
     }
    ]
   },
   {
    "id": "E5",
    "scene": "rempo",
-   "start": 90.62,
-   "end": 94.88,
+   "start": 102.26,
+   "end": 106.32,
    "text": "The same honest ask to every customer, and you never have to run it.",
    "words": [
     {
      "w": "The",
-     "t": 90.62
+     "t": 102.42
     },
     {
      "w": "same",
-     "t": 90.86
+     "t": 102.58
     },
     {
      "w": "honest",
-     "t": 91.18
+     "t": 102.82
     },
     {
      "w": "ask",
-     "t": 91.82
+     "t": 103.3
     },
     {
      "w": "to",
-     "t": 92.22
+     "t": 103.7
     },
     {
      "w": "every",
-     "t": 92.38
+     "t": 103.94
     },
     {
      "w": "customer,",
-     "t": 92.62
+     "t": 104.26
     },
     {
      "w": "and",
-     "t": 93.58
+     "t": 104.98
     },
     {
      "w": "you",
-     "t": 93.74
+     "t": 105.14
     },
     {
      "w": "never",
-     "t": 93.9
+     "t": 105.3
     },
     {
      "w": "have",
-     "t": 94.14
+     "t": 105.54
     },
     {
      "w": "to",
-     "t": 94.3
+     "t": 105.7
     },
     {
      "w": "run",
-     "t": 94.46
+     "t": 105.78
     },
     {
      "w": "it.",
-     "t": 94.62
+     "t": 105.94
     }
    ]
   },
   {
    "id": "F1",
    "scene": "after",
-   "start": 95.88,
-   "end": 99.04,
+   "start": 107.42,
+   "end": 111.46,
    "text": "Every customer asked. Every review answered.",
    "words": [
     {
      "w": "Every",
-     "t": 95.88
+     "t": 107.58
     },
     {
      "w": "customer",
-     "t": 96.2
+     "t": 107.98
     },
     {
      "w": "asked.",
-     "t": 96.84
+     "t": 108.78
     },
     {
      "w": "Every",
-     "t": 97.56
+     "t": 109.74
     },
     {
      "w": "review",
-     "t": 97.8
+     "t": 110.14
     },
     {
      "w": "answered.",
-     "t": 98.44
+     "t": 110.78
     }
    ]
   },
   {
    "id": "F2",
    "scene": "after",
-   "start": 99.64,
-   "end": 105.58,
+   "start": 112.16,
+   "end": 117.74,
    "text": "So the next time someone searches at nine at night, they see what your customers already know.",
    "words": [
     {
      "w": "So",
-     "t": 99.64
+     "t": 112.16
     },
     {
      "w": "the",
-     "t": 99.88
+     "t": 112.48
     },
     {
      "w": "next",
-     "t": 100.04
+     "t": 112.64
     },
     {
      "w": "time",
-     "t": 100.28
+     "t": 112.88
     },
     {
      "w": "someone",
-     "t": 100.52
+     "t": 113.12
     },
     {
      "w": "searches",
-     "t": 101.0
+     "t": 113.6
     },
     {
      "w": "at",
-     "t": 101.48
+     "t": 114.08
     },
     {
      "w": "nine",
-     "t": 101.72
+     "t": 114.24
     },
     {
      "w": "at",
-     "t": 102.12
+     "t": 114.64
     },
     {
      "w": "night,",
-     "t": 102.36
+     "t": 114.8
     },
     {
      "w": "they",
-     "t": 103.08
+     "t": 115.36
     },
     {
      "w": "see",
-     "t": 103.24
+     "t": 115.6
     },
     {
      "w": "what",
-     "t": 103.64
+     "t": 116.0
     },
     {
      "w": "your",
-     "t": 103.8
+     "t": 116.16
     },
     {
      "w": "customers",
-     "t": 103.96
+     "t": 116.32
     },
     {
      "w": "already",
-     "t": 104.68
+     "t": 116.88
     },
     {
      "w": "know.",
-     "t": 105.16
+     "t": 117.36
     }
    ]
   },
   {
    "id": "G1",
    "scene": "close",
-   "start": 106.98,
-   "end": 110.38,
+   "start": 119.24,
+   "end": 123.17,
    "text": "Rempo. Your reputation, as good as your work.",
    "words": [
     {
      "w": "Rempo.",
-     "t": 106.98
+     "t": 119.32
     },
     {
      "w": "Your",
-     "t": 107.86
+     "t": 120.68
     },
     {
      "w": "reputation,",
-     "t": 108.02
+     "t": 120.92
     },
     {
      "w": "as",
-     "t": 109.06
+     "t": 121.96
     },
     {
      "w": "good",
-     "t": 109.3
+     "t": 122.12
     },
     {
      "w": "as",
-     "t": 109.54
+     "t": 122.36
     },
     {
      "w": "your",
-     "t": 109.7
+     "t": 122.52
     },
     {
      "w": "work.",
-     "t": 109.86
+     "t": 122.68
     }
    ]
   }

@@ -13,12 +13,13 @@
 <div id="ov"><svg id="beams" viewBox="0 0 1920 1080" aria-hidden="true"></svg></div>
 <div id="sprite" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"></div>
 <script type="module">
-// The render page: tools/render.mjs opens it, calls seek(t) for every frame and takes a screenshot.
+// The render page: tools/render.mjs opens it, calls seek(t) for every frame (t on the film's clock) and takes a screenshot.
 // Open it in a browser too: /src/?t=33.5 shows that moment, ?play plays the story in real time (no sound).
 import * as THREE from 'three';
 import { makeStage } from './stage.js';
 import { buildTown, buildBasement, buildCrewPhoto } from './town.js';
 import { createStory } from './story.js';
+import { makeWarp, keyedWords } from './warp.js';
 
 // the landing page's own icons and logo, so the video draws them exactly as the page does
 const page = await (await fetch('/site/index.html')).text();
@@ -27,7 +28,11 @@ if (sprite) document.getElementById('sprite').innerHTML = sprite[0];
 await Promise.all(['700 40px Outfit', '600 40px Outfit', '500 20px Geist', '600 20px Geist', '700 20px Geist'].map((f) => document.fonts.load(f)));
 await document.fonts.ready;
 
-const timings = await (await fetch('/audio/timings.json')).json();
+// The film plays the voiceover in audio/timings.json; the scenes were drawn to the narration in audio/picture.json.
+// The clock (src/warp.js) maps each moment of the film to the moment of the picture to draw.
+const film = await (await fetch('/audio/timings.json')).json();
+const picture = await (await fetch('/audio/picture.json')).json();
+const clock = makeWarp(picture, film, keyedWords(await (await fetch('/src/story.js')).text()));
 const S = makeStage(document.getElementById('gl'));
 const T = buildTown(S.scene);
 const B = buildBasement(S.scene, new THREE.Vector3(90, 0, 0));
@@ -36,17 +41,17 @@ S.glow.windows.push(...T.windows, ...T.houses.map((h) => h.inside).filter(() => 
 S.glow.lamps.push(...T.lamps);
 S.glow.vans.push(T.vans.yours, T.vans.rival, T.vans.rival2);
 S.glow.shops.push(T.yours, T.rival);
-const story = createStory({ S, T, B, crewPhoto, timings });
+const story = createStory({ S, T, B, crewPhoto, timings: picture });
 
-window.duration = story.duration;
-window.shots = story.shots;
-window.seek = (t) => story.update(t);
+window.duration = film.duration;
+window.shots = story.shots.map(([t0, name]) => [clock.toFilm(t0), name]);
+window.seek = (t) => story.update(clock.toPicture(t));
 const q = new URLSearchParams(location.search);
 if (q.has('play')) {
   const t0 = performance.now() - (+q.get('t') || 0) * 1000;
-  const loop = () => { story.update((performance.now() - t0) / 1000); if ((performance.now() - t0) / 1000 < story.duration) requestAnimationFrame(loop); };
+  const loop = () => { window.seek((performance.now() - t0) / 1000); if ((performance.now() - t0) / 1000 < window.duration) requestAnimationFrame(loop); };
   loop();
-} else story.update(+q.get('t') || 0);
+} else window.seek(+q.get('t') || 0);
 window.ready = true;
 </script>
 </body>

@@ -49,8 +49,31 @@ test("the film's timing, voice and sound come from the committed narration", () 
   const t = JSON.parse(read("hero-video/audio/timings.json"));
   assert.equal(t.lines.length, script.lines.length, "audio/timings.json is out of date: run hero-video/tools/voice.py");
   t.lines.forEach((l, i) => assert.equal(l.text, script.lines[i].text, `audio/timings.json: line ${l.id} differs from script.json`));
-  assert.match(t.voice.voice, /^am_/, "the narrator is no longer one of Kokoro's American male voices");
+  assert.equal(t.voice.narrator, "male", "the narrator is no longer a male voice (owner decision 2026-11-13)");
+  for (const [name, s] of Object.entries(t.tonality.scenes)) {
+    assert.ok(s.f0 > 70 && s.f0 < 165, `scene ${name}: the voiceover's pitch (${s.f0} Hz) is not a man's speaking voice`);
+  }
   assert.ok(existsSync(ROOT + "hero-video/audio/narration.flac"), "hero-video/audio/narration.flac (the voiceover) is missing");
+});
+
+test("the voiceover is performed, not read: its pitch, pace and loudness move with the story as the tonality map asks", () => {
+  // The first voiceover read every line on its own at one speed: every scene sat within half a semitone of the same
+  // pitch, the gentle scene was the fastest, and 29 of 30 sentences fell the same way (Dec 2, 2026). The owner asked
+  // for a natural storyteller. tools/voice.py measures each scene of the read against the map in script.json.
+  for (const [name, s] of Object.entries(script.scenes)) {
+    for (const k of ["feel", "energy", "wpm", "register", "direct"]) assert.ok(s[k] !== undefined && s[k] !== "", `script.json: scene ${name} has no ${k}`);
+  }
+  for (const l of script.lines) {
+    assert.ok(l.direct && l.land && l.land.length, `script.json: line ${l.id} has no direction (direct, land)`);
+    for (const w of l.land) assert.ok(l.text.toLowerCase().includes(w.toLowerCase()), `script.json: line ${l.id} lands on "${w}", which it does not say`);
+    if (l.read) assert.deepEqual(l.read.toLowerCase().match(/[a-z0-9']+/g), l.text.toLowerCase().match(/[a-z0-9']+/g), `script.json: line ${l.id} is read with other words than it shows`);
+  }
+  const tone = JSON.parse(read("hero-video/audio/timings.json")).tonality;
+  assert.ok(tone, "audio/timings.json has no tonality report: run hero-video/tools/voice.py");
+  assert.deepEqual(Object.keys(tone.scenes), Object.keys(script.scenes), "the tonality report does not cover every scene of the map");
+  assert.ok(tone.register_spread >= 1.5, `the voiceover's pitch level moves only ${tone.register_spread} semitones across the story: it reads flat`);
+  assert.ok(tone.register_follow >= 0.5, `the voiceover's pitch level does not follow the map (correlation ${tone.register_follow})`);
+  assert.ok(tone.pace_follow >= 0.5, `the voiceover's pace does not follow the map (correlation ${tone.pace_follow})`);
 });
 
 // Two flat surfaces at one height fight for the same pixels, and the film shows them flickering between their colours.
@@ -135,6 +158,40 @@ test("a shot sets what night() reads before it calls night(), so the lights it s
     assert.ok(n > Math.max(...at), `hero-video/src/story.js: shot '${name}' (${t0} s) sets ${keys.map((k) => "userData." + k).join(" or ")} `
       + `${n < 0 ? "without calling night()" : "after its night() call"}, so that light never shows`);
   }
+});
+
+test("the picture follows the voiceover: every line and every word a scene is keyed to lands where the voice says it", async () => {
+  // The scenes were drawn to the first narration (audio/picture.json); the film plays the voiceover in audio/timings.json
+  // at its own pace. src/warp.js maps the film's clock to the picture's (Dec 2, 2026): a card that pops on "calls" pops
+  // as the narrator says "calls", and the picture never stops, runs backwards or races between those moments.
+  const { makeWarp, keyedWords, wordAt } = await import("../../hero-video/src/warp.js");
+  const film = JSON.parse(read("hero-video/audio/timings.json"));
+  const picture = JSON.parse(read("hero-video/audio/picture.json"));
+  const keyed = keyedWords(read("hero-video/src/story.js"));
+  assert.ok(keyed.length >= 20, "hero-video/src/story.js: the scenes are no longer keyed to the narration's words (w('C5', 'calls'))");
+  assert.deepEqual(film.lines.map((l) => l.id), picture.lines.map((l) => l.id), "the voiceover's lines differ from the lines the scenes were drawn to");
+  const page = read("hero-video/src/index.html");
+  assert.match(page, /createStory\(\{[^}]*timings: picture[^}]*\}\)/, "hero-video/src/index.html: the scenes are no longer drawn to audio/picture.json");
+  assert.match(page, /window\.seek = \(t\) => story\.update\(clock\.toPicture\(t\)\)/, "hero-video/src/index.html: seek(t) no longer maps the film's time to the picture's");
+  const clock = makeWarp(picture, film, keyed);
+  const off = (a, b) => Math.abs(clock.toPicture(a) - b);
+  for (const l of film.lines) {
+    const p = picture.lines.find((x) => x.id === l.id);
+    // a line's start and end take in the breath around its words, which differ between two reads: within 0.15 s
+    assert.ok(off(l.start, p.start) < 0.15 && off(l.end, p.end) < 0.15, `line ${l.id}: the picture is not at the line when the voice says it`);
+    assert.ok(l.words, `line ${l.id} has no word timings in audio/timings.json: run hero-video/tools/voice.py`);
+  }
+  for (const [id, word, n] of keyed) {
+    assert.ok(off(wordAt(film, id, word, n), wordAt(picture, id, word, n)) < 0.02, `${id} "${word}": the scene keyed to it does not land on the word`);
+  }
+  let prev = clock.toPicture(0), lo = Infinity, hi = 0;
+  for (let t = 0.01; t <= film.duration; t += 0.01) {
+    const y = clock.toPicture(t), speed = (y - prev) / 0.01;
+    lo = Math.min(lo, speed); hi = Math.max(hi, speed); prev = y;
+  }
+  // A beat the voice holds longer than the first narration did slows the picture there (before "She calls them." the
+  // camera and the woman are still): never below a quarter of its pace, never past three times it.
+  assert.ok(lo > 0.25 && hi < 3, `the picture runs at ${lo.toFixed(2)}x to ${hi.toFixed(2)}x of its own pace: it nearly stops or races somewhere`);
 });
 
 test("the film the site plays was rendered from the scenes, timing and three.js as they are", async () => {
