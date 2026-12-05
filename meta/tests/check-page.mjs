@@ -110,8 +110,10 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
   const q1 = await page.locator(".gc-step[data-key=trade] .gc-q").boundingBox();
   const lastOpt = await page.locator(".gc-step[data-key=trade] .gc-opt").last().boundingBox();
   ok("phone: the first question and its answers show without scrolling", q1 && lastOpt && lastOpt.y + lastOpt.height <= 844, JSON.stringify(lastOpt));
+  const trades = await page.locator(".gc-step[data-key=trade] .gc-opt").allTextContents();
+  ok("phone: the home-service trades are offered, the retired 'HVAC and plumbing' is not", trades.map((t) => t.trim()).join() === "HVAC,Plumbing,Roofing,Landscaping,Another home service", JSON.stringify(trades));
 
-  await tapOption(page, "HVAC and plumbing");
+  await tapOption(page, "Roofing");
   await waitStep(page, "asks");
   ok("phone: a tap answers and moves on", (await currentKey(page)) === "asks");
   await page.screenshot({ path: path.join(SHOTS, "phone-02-question-2.png") });
@@ -125,11 +127,11 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
   await tapOption(page, "Rarely"); await waitStep(page, "compare");
   await tapOption(page, "Haven't checked"); await waitStep(page, "jobs");
   await tapOption(page, "16 to 40"); await waitStep(page, "records");
-  await tapOption(page, "Job software built for the trades"); await waitStep(page, "business");
+  await tapOption(page, "Job software built for home services"); await waitStep(page, "business");
   // The business step: nothing filled, then filled
   await page.locator(".gc-step:not([hidden]) .gc-next").click();
   ok("phone: an empty business step says what is missing", (await page.locator(".gc-step:not([hidden]) .err").textContent()).includes("business name"));
-  await page.fill("#gc-company", "Maple Street Plumbing");
+  await page.fill("#gc-company", "Maple Street Roofing");
   await page.fill("#gc-city", "Springfield");
   await page.locator('.gc-step:not([hidden]) .chip-opt:has(input[value="1"])').click();
   await page.locator(".gc-step:not([hidden]) .gc-next").click();
@@ -155,7 +157,8 @@ const waitStep = (page, key) => page.waitForSelector(`.gc-step[data-key="${key}"
   const tier = (await page.locator(".gc-result .tier").textContent()).trim();
   ok("phone: the score shows (79, Stalled engine)", shown === "79" && tier === "Stalled engine", `${shown} ${tier}`);
   ok("phone: three gaps listed", (await page.locator(".gaps li").count()) === 3);
-  ok("phone: the report line names the business and city", (await page.locator(".next-box").textContent()).includes("Maple Street Plumbing") && (await page.locator(".next-box").textContent()).includes("Springfield"));
+  ok("phone: the report line names the business and city", (await page.locator(".next-box").textContent()).includes("Maple Street Roofing") && (await page.locator(".next-box").textContent()).includes("Springfield"));
+  ok("phone: the report line searches the trade tapped (roofing in Springfield)", (await page.locator(".next-box").textContent()).includes("the top three for roofing in Springfield"), await page.locator(".next-box").textContent());
   await page.screenshot({ path: path.join(SHOTS, "phone-04-score.png") });
 
   let calls = await stubCalls();

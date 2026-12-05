@@ -48,12 +48,17 @@ ok("fit: 'not sure' on both still qualifies (start wide)", G.evaluate(S, { ...le
 ok("fit: another CRM qualifies", G.evaluate(S, { ...leaky, records: "crm" }).fit === "qualified");
 ok("fit: fewer than 5 jobs a week is under the floor", G.evaluate(S, { ...leaky, jobs: "lt5" }).fit === "under-floor");
 ok("fit: paper or spreadsheets is no-software", G.evaluate(S, { ...leaky, records: "paper" }).fit === "no-software");
+ok("fit: roofing (ICP 1b, a floor of 2 projects a month) is not under the floor at fewer than 5 jobs a week", G.evaluate(S, { ...leaky, trade: "roofing", jobs: "lt5" }).fit === "qualified");
+ok("fit: every other trade is under the floor at fewer than 5 jobs a week", ["hvac", "plumbing", "landscaping", "both", "other"].every((t) => G.evaluate(S, { ...leaky, trade: t, jobs: "lt5" }).fit === "under-floor"));
+ok("fit: roofing on paper is still no-software", G.evaluate(S, { ...leaky, trade: "roofing", jobs: "lt5", records: "paper" }).fit === "no-software");
 ok("routing: paper goes to a call", G.evaluate(S, { ...leaky, records: "paper" }).callOnly && G.evaluate(S, { ...leaky, records: "paper" }).why === "records");
 ok("routing: 3 or more profiles go to a call", G.evaluate(S, { ...leaky, profiles: "3to9" }).why === "profiles" && G.evaluate(S, { ...leaky, profiles: "10plus" }).callOnly);
 ok("routing: software and 1 or 2 profiles keep checkout open", !G.evaluate(S, leaky).callOnly && !G.evaluate(S, { ...leaky, profiles: "2" }).callOnly);
 const dirty = G.cleanAnswers(S, { ...leaky, trade: "carpentry", asks: 5, extra: "x" });
 ok("answers outside the options are dropped and listed", !dirty.answers.trade && !dirty.answers.asks && dirty.missing.includes("trade") && dirty.missing.includes("asks") && !("extra" in dirty.answers));
-ok("the service words follow the trade", G.evaluate(S, { ...leaky, trade: "both" }).service === "HVAC and plumbing" && G.evaluate(S, { ...leaky, trade: "other" }).service === "home services");
+ok("the service words follow the trade", G.evaluate(S, { ...leaky, trade: "roofing" }).service === "roofing" && G.evaluate(S, { ...leaky, trade: "landscaping" }).service === "landscaping" && G.evaluate(S, { ...leaky, trade: "other" }).service === "home services");
+ok("home services: the trades offered (ICP 1, forked from HVAC and plumbing on 2026-12-05)", G.stepOf(S, "trade").options.filter((o) => !o.retired).map((o) => o.label).join() === "HVAC,Plumbing,Roofing,Landscaping,Another home service");
+ok("a retired answer still reads and scores (HVAC and plumbing, stored before the fork)", G.evaluate(S, { ...leaky, trade: "both" }).ok && G.evaluate(S, { ...leaky, trade: "both" }).service === "HVAC and plumbing");
 const fri = G.bookingDays(S, new Date(2026, 10, 6));    // Friday 6 November 2026
 ok("call days from a Friday: Monday to Friday next week", fri.map((d) => d.v).join() === "2026-11-09,2026-11-10,2026-11-11,2026-11-12,2026-11-13", fri.map((d) => d.v).join());
 const wed = G.bookingDays(S, new Date(2026, 10, 4, 23, 30));   // Wednesday, late

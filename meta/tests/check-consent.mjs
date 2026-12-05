@@ -135,8 +135,8 @@ try {
     await page.goto(`${BASE}/customers?fbclid=IwAR0consentconsent`, { waitUntil: "networkidle" });
     await page.locator('#cookie-notice [data-consent="denied"]').click();
     const tap = async (label, key) => { await page.locator(".gc-step:not([hidden]) .gc-opt", { hasText: label }).first().click(); await page.waitForSelector(`.gc-step[data-key="${key}"]:not([hidden])`); };
-    for (const [label, key] of [["HVAC and plumbing", "asks"], ["When someone remembers", "newest"], ["More than 3 months ago", "replies"], ["Rarely", "compare"], ["Haven't checked", "jobs"], ["16 to 40", "records"], ["Job software built for the trades", "business"]]) await tap(label, key);
-    await page.fill("#gc-company", "Maple Street Plumbing");
+    for (const [label, key] of [["Landscaping", "asks"], ["When someone remembers", "newest"], ["More than 3 months ago", "replies"], ["Rarely", "compare"], ["Haven't checked", "jobs"], ["16 to 40", "records"], ["Job software built for home services", "business"]]) await tap(label, key);
+    await page.fill("#gc-company", "Maple Street Landscaping");
     await page.fill("#gc-city", "Springfield");
     await page.locator('.gc-step:not([hidden]) .chip-opt:has(input[value="1"])').click();
     await page.locator(".gc-step:not([hidden]) .gc-next").click();

@@ -29,7 +29,7 @@ summary: How Rempo's own text messages work, how review-request texts sent for o
 
 ## 2. Review-request texts sent for our clients {#client-texts}
 
-Our clients are businesses, such as HVAC and plumbing companies, that use Rempo to ask their customers for reviews. If you got a text after a job, visit, or case, here is how it works.
+Our clients are businesses, such as home-service companies, that use Rempo to ask their customers for reviews. If you got a text after a job, visit, or case, here is how it works.
 
 - **Who it's from:** the business you dealt with. Rempo sends it on that business's behalf, and the message names the business.
 - **What it says:** a thank-you and a link to leave an honest review. At most one reminder follows if you don't respond, and then we stop. Every customer gets the same request. We never offer rewards for reviews or tell you what to write.

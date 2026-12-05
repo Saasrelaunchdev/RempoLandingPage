@@ -4,7 +4,7 @@
     {
       "id": "top-three",
       "slug": "",
-      "hook": "How do your Google reviews compare with the three shops above you?",
+      "hook": "How do your Google reviews compare with the three companies above you?",
       "h1": "Your work is better. Do your reviews show it?",
       "lead": "Get a free Gap Report: your Google reviews next to the top three companies near you.",
       "leadShort": "A free Gap Report: your Google reviews next to the top three near you.",
@@ -13,7 +13,7 @@
     {
       "id": "recent",
       "slug": "recent",
-      "hook": "When did your shop get its last Google review?",
+      "hook": "When did your business get its last Google review?",
       "h1": "How fresh are your Google reviews?",
       "lead": "74% of consumers look for reviews from the last three months (BrightLocal 2026). See how yours compare with the top three near you.",
       "leadShort": "74% of consumers look for reviews from the last three months (BrightLocal 2026).",

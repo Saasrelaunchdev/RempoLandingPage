@@ -1,12 +1,12 @@
 {
   "_note": "Every word on the page, except the survey (content/survey.mjs) and each variant's hero (content/variants.json). Claims follow the GTM's copy rules (rules/copy-rules.json): the build fails on a banned claim, an em dash, or a headline over budget. Statistics carry their source in the same sentence. Placeholders: {business}, {service}, {city}, {email}, {phone}, {day}, {window}, {turnaround}.",
   "meta": {
-    "title": "Free Google review Gap Report for HVAC and plumbing shops · Rempo",
-    "description": "See how your Google reviews compare with the top three companies near you. A free Gap Report for HVAC and plumbing shop owners, emailed within one business day.",
+    "title": "Free Google review Gap Report for home-service businesses · Rempo",
+    "description": "See how your Google reviews compare with the top three companies near you. A free Gap Report for home-service business owners, emailed within one business day.",
     "ogAlt": "Three local companies on a podium, and your van on the street in front of them."
   },
   "hero": {
-    "eyebrow": "For HVAC and plumbing shop owners",
+    "eyebrow": "For home-service business owners",
     "trust": [
       "Free, no call needed",
       "Built from your public Google profile",
@@ -28,7 +28,7 @@
       "city": "Enter your city or town.",
       "profiles": "Pick how many Google profiles you have.",
       "firstName": "Enter your first name.",
-      "email": "Enter a valid email, like you@yourshop.com.",
+      "email": "Enter a valid email, like you@yourbusiness.com.",
       "consentEmail": "Tick the box so we can email your report.",
       "phone": "Enter a 10-digit phone number.",
       "consentPhone": "Tick the box so we can call you.",
@@ -96,10 +96,10 @@
       }
     ],
     "sample": {
-      "_demo": "Demo data for a labelled illustration (the GTM's demo company, Maple Street Plumbing): no claim, so the statistic-source check skips it; the claim rules still apply.",
+      "_demo": "Demo data for a labelled illustration (the GTM's demo company, renamed Maple Street Home Services for the home-services ICP): no claim, so the statistic-source check skips it; the claim rules still apply.",
       "label": "Gap Report",
-      "business": "Maple Street Plumbing",
-      "search": "Next to the top three for plumbing in Springfield",
+      "business": "Maple Street Home Services",
+      "search": "Next to the top three for roofing in Springfield",
       "score": "72",
       "tier": "Stalled engine",
       "you": "You",
@@ -187,10 +187,10 @@
       },
       {
         "img": "house",
-        "alt": "Illustration: a technician heads back to the van after a job.",
+        "alt": "Illustration: a crew member heads back to the van after a job.",
         "tag": "A typical case",
         "title": "The newest review is months old.",
-        "text": "A homeowner with no heat checks you tonight. 74% of consumers look for reviews from the last three months (BrightLocal 2026).",
+        "text": "A homeowner who needs help this week looks you up tonight. 74% of consumers look for reviews from the last three months (BrightLocal 2026).",
         "fix": "every completed job is asked, every week, so recent customers get the chance to review."
       }
     ],
@@ -202,8 +202,8 @@
     "lead": "Every completed job asked. Every review answered. You approve your messages once, then our team runs it.",
     "phone": {
       "time": "2:40 pm",
-      "from": "Maple Street Plumbing",
-      "photoAlt": "Illustration: the shop's crew of three in front of their van, with \"Thanks, Dana!\" on the photo.",
+      "from": "Maple Street Home Services",
+      "photoAlt": "Illustration: the crew of three in front of their van, with \"Thanks, Dana!\" on the photo.",
       "thanks": "Thanks, Dana!",
       "text": "Would you share an honest review of your visit? g.page/maple-street",
       "stop": "Reply STOP to opt out.",
@@ -349,7 +349,7 @@
           },
           {
             "q": "Is this allowed by Google?",
-            "a": "Yes, the way we run it: the same request to everyone. No screening out unhappy customers, no rewards, no asking them to name a technician or what to write."
+            "a": "Yes, the way we run it: the same request to everyone. No screening out unhappy customers, no rewards, no asking them to name someone on your team or what to write."
           },
           {
             "q": "Can you remove a bad review?",
