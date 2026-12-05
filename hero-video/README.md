@@ -1,6 +1,6 @@
 # The hero's story film
 
-A 2:06 animated film: **"Your reputation, as good as your work."** Until 2026-12-01 a click on the landing page's hero
+A 1:43 animated film: **"Your reputation, as good as your work."** Until 2026-12-01 a click on the landing page's hero
 picture (or, on a phone, the "Watch the story" link) opened it with sound and captions in the page's video dialog
 (`assets/proof.js`, the same player as the video testimonials). At the owner's request the hero now opens the VSL, the
 founder's video (`assets/vsl.js`), and the film is no longer on the page. It stays here and in `media/hero-video/`;
@@ -66,11 +66,14 @@ voices, with the tonality as the main thing. So:
 - **The performance** (`tools/voice.py`): Chatterbox 0.1.7 (Resemble AI, MIT) reads each scene in one go in the
   narrator's voice (the long scenes in two passages), with the scene's emotion and pace set from the map
   (`voice.dials`: exaggeration, the emotion's intensity; tempo, how fast the narrator's reference read is played to
-  the voice, which sets the read's pace, as Chatterbox takes its pace from it; pitch, how far in semitones that
+  the voice, which sets the read's pace, as Chatterbox takes its pace from it, never much below 0.75 of its own pace,
+  as a reference slowed further makes the voice drawl; pitch, how far in semitones that
   reference is moved, which sets the register: lower and closer for the night search, lifted for the turn to Rempo).
   Where a line's `read` has "...", the beat is cut into the line. Each passage is read several times; a take whose words differ from the script
   (speech recognition, Parakeet TDT 0.6B v2 through `sherpa-onnx`) is never used, and of the rest the one whose pitch
-  level, pace and loudness come closest to the map is kept (its seed in `voice.takes`). The lines go back together
+  level, pace and loudness come closest to the map is kept (its seed in `voice.takes`), unless it drags: a take
+  that holds a word or a silence over 0.85 s, or reads a whole line under 3.6 syllables a second, loses to one that
+  does not (the owner heard "But a happy customer is a quiet one" drag, 2026-12-05). The lines go back together
   with the map's pauses over a faint room tone, breaths kept.
 - **The check** (`audio/timings.json`, `tonality`): each scene's pitch level, pace and loudness against the map, and how
   closely the read follows it across the story. `tests/unit/hero-video.test.mjs` fails if the read goes flat again.
