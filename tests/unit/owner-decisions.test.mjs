@@ -268,3 +268,29 @@ test("2026-12-01: the VSL is the site's primary video: the hero keeps its animat
   has(js, /querySelectorAll\("\[data-vsl-dialog\]"\)/, "assets/vsl.js no longer opens the VSL in the video dialog");
   has(js, /playerFrame\(src, \{ autoplay: true, muted: false \}\)/, "assets/vsl.js: the VSL no longer plays with sound when the visitor opens it");
 });
+
+test("2026-12-05: the ICP is home services, forked from HVAC and plumbing, on the landing page, the Meta ads pages and the legal pages", async () => {
+  const LP = read("index.html");
+  has(LP, /<meta name="description" content="[^"]*home-service businesses/, "index.html: the description no longer speaks to home-service businesses");
+  const hero = (LP.match(/<section id="hero"[\s\S]*?<\/section>/) || [""])[0];
+  has(hero, /For home-service businesses/, "index.html: the hero's eyebrow no longer names home-service businesses");
+  const trades = ["HVAC", "Plumbing", "Electrical", "Roofing", "Landscaping", "Pest control", "Remodeling", "Moving or junk removal", "Other home service"];
+  const offered = [...LP.matchAll(/<input type="radio" name="trade" value="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(offered.length, trades.length * 2, "index.html: both forms (Get started and the call form) should offer the nine home-service trades");
+  assert.deepEqual(offered.slice(0, trades.length), trades, "index.html: the Get started form's trades changed");
+  assert.deepEqual(offered.slice(trades.length), trades, "index.html: the call form's trades changed");
+  const S = (await import("../../meta/content/survey.mjs")).default;
+  const trade = S.steps.find((s) => s.key === "trade").options;
+  assert.deepEqual(trade.filter((o) => !o.retired).map((o) => o.label), ["HVAC", "Plumbing", "Roofing", "Landscaping", "Another home service"],
+    "meta/content/survey.mjs: the Gap Check's trades changed (three rows, so every answer shows in the phone's first screen)");
+  assert.ok(trade.some((o) => o.v === "both" && o.retired), "meta/content/survey.mjs: \"HVAC and plumbing\" must stay a valid, retired answer (leads stored before the fork use it)");
+  for (const p of LANDING) {
+    const html = read(p);
+    hasNot(html, /HVAC and plumbing (shop|business|compan)|HVAC or plumbing (shop|business|owner)|For HVAC/i, `${p}: the page speaks to HVAC and plumbing only again`);
+    if (p.startsWith("customers/")) {
+      has(html, /For home-service business owners/, `${p}: the eyebrow no longer names home-service business owners`);
+      hasNot(html, /value="both"/, `${p}: the retired "HVAC and plumbing" answer is offered again`);
+    }
+  }
+  has(read("legal/privacy/index.html"), /home-service companies/, "legal/privacy: the privacy policy no longer describes Rempo's customers as home-service companies");
+});

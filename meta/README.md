@@ -1,6 +1,6 @@
 # Rempo for Meta ads
 
-A landing page built for one visitor: an HVAC or plumbing shop owner who tapped a Facebook or Instagram ad a few seconds ago. It turns the tap into a qualified lead with a free **Gap Check** (a few taps, a score on screen, a Gap Report by email), then into a booked 15-minute call. It lives on the master page's domain at `/customers` and deploys with it: the master page's Vercel project serves the built pages from the repository's `customers/` folder and runs its form endpoint, `/api/meta-lead`. It shares the master page's look, its Supabase table, its Resend account and its Vercel settings.
+A landing page built for one visitor: a home-service business owner (HVAC, plumbing, roofing, landscaping and every other home service; the GTM's ICP 1, HVAC and plumbing only until 2026-12-05) who tapped a Facebook or Instagram ad a few seconds ago. It turns the tap into a qualified lead with a free **Gap Check** (a few taps, a score on screen, a Gap Report by email), then into a booked 15-minute call. It lives on the master page's domain at `/customers` and deploys with it: the master page's Vercel project serves the built pages from the repository's `customers/` folder and runs its form endpoint, `/api/meta-lead`. It shares the master page's look, its Supabase table, its Resend account and its Vercel settings.
 
 Why it is built this way, section by section, with the methodology and GTM source for each decision: [PLAN.md](PLAN.md).
 

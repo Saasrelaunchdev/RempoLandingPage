@@ -2,11 +2,13 @@
 // result on screen) and by the server (it scores again, so what is stored and what Meta hears never trusts the browser).
 //
 // Built on the GTM's Review Engine Scorecard (rempogtmbuild, dashboards/lead-magnet-spec.md): the same scored
-// questions, the same points, tiers and routing, worded for HVAC and plumbing. Two changes for Meta traffic: the trade
-// is asked first (an easy "that's me" tap that sets the words for the report), and the scorecard's "search your
-// service and your town" instruction is rephrased so nobody leaves the page mid-survey.
+// questions, the same points, tiers and routing, worded for home services (the GTM's ICP 1; worded for HVAC and
+// plumbing until 2026-12-05). Two changes for Meta traffic: the trade is asked first (an easy "that's me" tap that sets
+// the words for the report), and the scorecard's "search your service and your town" instruction is rephrased so
+// nobody leaves the page mid-survey.
 //
-// Option keys (v) are what is stored; change a label freely, never a key that has data behind it.
+// Option keys (v) are what is stored; change a label freely, never a key that has data behind it. An option marked
+// `retired` is no longer offered on the page but stays valid, so answers already stored under it still read and score.
 export default {
   form: "meta-gap-report",
   callForm: "meta-call",
@@ -16,9 +18,14 @@ export default {
       key: "trade", type: "choice", layout: "grid",
       q: "What's your trade?",
       options: [
+        // Three rows of answers at most: on a phone every answer shows in the first screen (tests/check-page.mjs, the
+        // in-app browser's 390 x 664). Repair (HVAC, plumbing), high-ticket projects (roofing) and route services
+        // (landscaping) by name; every other home service taps the last answer, which takes the whole row.
         { v: "hvac", label: "HVAC", service: "HVAC" },
         { v: "plumbing", label: "Plumbing", service: "plumbing" },
-        { v: "both", label: "HVAC and plumbing", service: "HVAC and plumbing" },
+        { v: "roofing", label: "Roofing", service: "roofing" },
+        { v: "landscaping", label: "Landscaping", service: "landscaping" },
+        { v: "both", label: "HVAC and plumbing", service: "HVAC and plumbing", retired: true },
         { v: "other", label: "Another home service", service: "home services" }
       ]
     },
@@ -28,7 +35,7 @@ export default {
       options: [
         { v: "none", label: "We don't really ask", points: 25 },
         { v: "remember", label: "When someone remembers", points: 20 },
-        { v: "techs", label: "Our technicians ask in person", points: 15 },
+        { v: "techs", label: "Our crew asks in person", points: 15 },
         { v: "software", label: "Our job software sends a request", points: 8 },
         { v: "tool", label: "A review tool sends requests and follow-ups", points: 3 }
       ]
@@ -81,7 +88,7 @@ export default {
       key: "records", type: "choice",
       q: "Where are your finished jobs recorded?",
       options: [
-        { v: "fieldsoftware", label: "Job software built for the trades" },
+        { v: "fieldsoftware", label: "Job software built for home services" },
         { v: "crm", label: "Another CRM or booking system with customer phone or email" },
         { v: "paper", label: "Paper or spreadsheets" },
         { v: "unsure", label: "Not sure" }
@@ -165,9 +172,11 @@ export default {
   // Fit decides only what Meta is told (pixel conditioning, the course's rule): everyone gets the score, the report
   // and the call. The floor and the system of record are the GTM's ICP 1 qualifiers (dashboards/04-icp.md):
   // "5 or more completed jobs a week" and "field-service software or a CRM holding customer phone or email".
+  // High-ticket projects (ICP 1b, led by roofing) have a floor of their own, 2 or more projects a month, so fewer than
+  // 5 jobs a week does not put a roofer under it (`unless`: a rule is skipped when any of these answers is given).
   // Start wide; tighten after a quarter of data.
   fit: [
-    { key: "under-floor", when: { jobs: ["lt5"] } },
+    { key: "under-floor", when: { jobs: ["lt5"] }, unless: { trade: ["roofing"] } },
     { key: "no-software", when: { records: ["paper"] } }
   ],
   qualifiedFit: "qualified",

@@ -16,7 +16,7 @@ This Privacy Policy explains how {{company}} ("Rempo," "we," "us"), based in {{c
 - receive email or text messages from us, or talk with us; or
 - are a client, or work for a client or prospective client.
 
-**Customers of our clients.** Our clients are businesses (for example, HVAC and plumbing companies) that use Rempo to ask their customers for reviews and reply to reviews. When we process information about a client's customers, we do it on the client's behalf, as its service provider. That business's own privacy policy governs that information. See [Section 12](#end-customers) for how this works and how to opt out.
+**Customers of our clients.** Our clients are businesses (for example, home-service companies such as HVAC, plumbing, roofing, and landscaping companies) that use Rempo to ask their customers for reviews and reply to reviews. When we process information about a client's customers, we do it on the client's behalf, as its service provider. That business's own privacy policy governs that information. See [Section 12](#end-customers) for how this works and how to opt out.
 
 This policy is our notice at collection under the California Consumer Privacy Act (CCPA), as amended, and our privacy policy under the California Online Privacy Protection Act (CalOPPA).
 
@@ -27,7 +27,7 @@ The table shows the categories of personal information we have collected in the 
 | Category | Examples | Where it comes from |
 |---|---|---|
 | Identifiers and contact details | Name, business name, email address, phone number, city, a random visit ID, a one-way hash of your IP address, advertising identifiers such as Meta's click ID and cookie IDs | You; your browser; our ad partners |
-| Business and professional information | Your trade, number of technicians and locations, how you ask for reviews today, jobs per week, the software you record jobs in, number of Google profiles, your role | You; public sources; data providers |
+| Business and professional information | Your trade, crew size, number of locations, how you ask for reviews today, jobs per week, the software you record jobs in, number of Google profiles, your role | You; public sources; data providers |
 | Commercial information | Plans you bought or considered, billing history, setup and support records | You; our payment processor |
 | Internet and device activity | Pages viewed, buttons tapped, form steps reached, the page and ad that brought you, campaign tags, browser and device type, time zone, and, only if you allow it, cookie and pixel data and session recordings | Your browser; our analytics and ad partners |
 | Approximate location | The city you type in, your time zone, and the general area your IP address suggests. We don't collect precise geolocation | You; your browser |

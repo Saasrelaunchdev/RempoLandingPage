@@ -171,7 +171,7 @@ function stepHtml(step, i, total) {
   const back = `<button type="button" class="gc-back"${i === 0 ? " hidden" : ""}>${ic("i-back")}${esc(C.check.back)}</button>`;
   const id = (n) => `gc-${n}`;
   if (step.type === "choice") {
-    const opts = step.options.map((o) => `<label class="gc-opt"><input type="radio" name="${step.key}" value="${esc(o.v)}"><span>${esc(o.label)}</span></label>`).join("");
+    const opts = step.options.filter((o) => !o.retired).map((o) => `<label class="gc-opt"><input type="radio" name="${step.key}" value="${esc(o.v)}"><span>${esc(o.label)}</span></label>`).join("");
     return `<fieldset class="gc-step" data-key="${step.key}" data-kind="choice"${i ? " hidden" : ""}>
       <legend class="gc-q" tabindex="-1">${esc(step.q)}</legend>
       <div class="gc-opts${step.layout === "grid" ? " grid" : ""}">${opts}</div>

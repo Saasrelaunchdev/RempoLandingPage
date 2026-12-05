@@ -1,5 +1,7 @@
 # Rempo for Meta ads: the plan
 
+> Since 2026-12-05 both pages speak to home-service businesses broadly (the GTM's ICP 1: repair trades, high-ticket projects such as roofing and remodeling, route services such as pest control and landscaping, and urgent one-offs such as moving). The plan below is the original, written for HVAC and plumbing; where its words differ, `content/` is what the page says.
+
 The landing page at the root of this repository is Rempo's master page: the full story for an HVAC or plumbing owner who wants to read everything. This folder is a second page, built for one kind of visitor: an owner who tapped a Facebook or Instagram ad a few seconds ago. It has one job: turn that tap into a qualified lead, then into a booked 15-minute call.
 
 It shares the master page's look (the same tokens, fonts, illustrations and components), its lead storage (the same Supabase table, through the same `submit_lead()`), and its email (the same Resend account). It lives on the master page's domain at `/customers` and deploys with the master page's Vercel project.

@@ -77,11 +77,12 @@ export function gapsOf(survey, answers, n = 3) {
   return list.slice(0, n).map(({ order, ...g }) => g);
 }
 
-/** What Meta is told about this visitor: "qualified", or the first fit rule the answers meet. */
+/** What Meta is told about this visitor: "qualified", or the first fit rule the answers meet. A rule applies when any of
+ *  its `when` answers is given, unless any of its `unless` answers is given too. */
 export function fitOf(survey, answers) {
+  const any = (cond) => Object.entries(cond || {}).some(([key, values]) => values.includes(answers[key]));
   for (const rule of survey.fit) {
-    const hit = Object.entries(rule.when).some(([key, values]) => values.includes(answers[key]));
-    if (hit) return rule.key;
+    if (any(rule.when) && !any(rule.unless)) return rule.key;
   }
   return survey.qualifiedFit;
 }
