@@ -2,7 +2,8 @@
 """The hero video's voiceover, performed: every scene of ../script.json is read in one go (the long ones in two passages,
 split between lines) by an open-source voice, in the narrator's voice (audio/narrator.flac, made by tools/narrator.py),
 with each scene's emotion and pace set from the tonality map. Then each passage is cut into its lines and the lines are
-put back together with the pauses the map asks for, over a faint room tone.
+put back together with the pauses the map asks for, over a faint room tone. Silences inside a line are tightened to
+0.3 s at most (tighten()), as a dialogue editor would.
 
 The voice is Chatterbox 0.1.7 (Resemble AI, MIT), run on this machine's CPU: no account and no API key. Its model comes
 from Hugging Face (ResembleAI/chatterbox) into the Hugging Face cache. Chatterbox marks every file it makes with
@@ -16,10 +17,12 @@ Resemble AI's inaudible Perth watermark, which says the voice is synthetic.
     .venv/bin/python tools/voice.py --audition 4 --only quiet,cost.1   # the same for those scenes or passages only
 
 How the map reaches the voice: each scene's dials in script.json (voice.dials: exaggeration, the emotion's intensity,
-from the scene's energy; tempo, how fast the narrator's reference is played to the voice, which sets the read's pace;
+from the scene's energy; tempo, how fast the narrator's reference is played to the voice, which sets the read's pace,
+never much below 0.75, as a reference slowed further makes the voice drawl;
 pitch, how far in semitones the reference is moved, which sets the read's register; cfg, how closely it keeps to
 them), the beats inside a line where line.read has "...", the pauses, and the choice of take: the one whose pitch
-level, pace and loudness, against the opening's take, come closest to the scene's targets. Every take is read back with speech recognition (Parakeet TDT 0.6B v2 through sherpa-onnx, in
+level, pace and loudness, against the opening's take, come closest to the scene's targets, and that does not drag: a
+take that holds a word or a silence too long (see allowed()), or reads a whole line too slowly, loses to one that does not. Every take is read back with speech recognition (Parakeet TDT 0.6B v2 through sherpa-onnx, in
 ../.cache/asr/): a take whose words differ from the script is never used, and the recognizer says where each line and
 each word starts. The tonality report in timings.json (each scene's pitch level, pace and loudness against the map) is
 what tests/unit/hero-video.test.mjs checks, so a flat read cannot come back unnoticed.
@@ -113,7 +116,7 @@ def split_lines(y, sr, texts):
     return [y[a:b] for a, b in zip(cuts, cuts[1:])], heard
 
 
-def trim(y, sr, rel_db=-42.0, pad_in=0.09, pad_out=0.14):
+def trim(y, sr, rel_db=-42.0, pad_in=0.06, pad_out=0.10):
     """Trim the silence around a line, relative to its own peak, keeping the breath before it and the decay after."""
     db, h = env_db(y, sr)
     loud = np.where(db > db.max() + rel_db)[0]
@@ -126,6 +129,44 @@ def trim(y, sr, rel_db=-42.0, pad_in=0.09, pad_out=0.14):
     out[:f] *= np.linspace(0, 1, f)
     out[-f:] *= np.linspace(1, 0, f)
     return out
+
+
+def tighten(y, sr, cap=0.3, floor_db=-35.0):
+    """Shorten every silence inside a line to at most `cap` seconds, as a dialogue editor would: the voice leaves long
+    gaps at commas and full stops, and a person speaking leaves short ones. The middle of each long gap is cut out, with
+    a 10 ms crossfade, so the breath and the decay on either side stay."""
+    db, h = env_db(y, sr)
+    quiet = db < db.max() + floor_db
+    keep, i, n = [], 0, len(quiet)
+    cuts = []
+    while i < n:
+        if quiet[i]:
+            j = i
+            while j < n and quiet[j]:
+                j += 1
+            if i > 0 and j < n and (j - i) * h / sr > cap:   # inside the line, not at its edges
+                excess = (j - i) * h - int(cap * sr)
+                mid = (i * h + j * h) // 2
+                cuts.append((mid - excess // 2, mid - excess // 2 + excess))
+            i = j
+        else:
+            i += 1
+    if not cuts:
+        return y
+    out, last, f = [], 0, int(sr * 0.01)
+    for a, b in cuts:
+        seg = y[last:a].copy()
+        if out and len(seg) > f:
+            seg[:f] = seg[:f] * np.linspace(0, 1, f) + out[-1][-f:] * np.linspace(1, 0, f)
+            out[-1] = out[-1][:-f]
+        out.append(seg)
+        last = b
+    tail = y[last:].copy()
+    if len(tail) > f:
+        tail[:f] = tail[:f] * np.linspace(0, 1, f) + out[-1][-f:] * np.linspace(1, 0, f)
+        out[-1] = out[-1][:-f]
+    out.append(tail)
+    return np.concatenate(out)
 
 
 def room_tone(n, sr, level_db, seed=3):
@@ -165,6 +206,58 @@ def scene_report(scenes, clips, lines):
     return {"scenes": rep, "register_spread": round(float(reg.max() - reg.min()), 2),
             "register_follow": corr(col("register_target"), reg), "pace_follow": corr(col("wpm_target"), col("wpm")),
             "energy_follow": corr(col("energy"), col("loudness"))}
+
+
+def syllables(word):
+    w = re.sub(r"[^a-z]", "", word.lower())
+    n = len(re.findall(r"[aeiouy]+", w)) - (1 if w.endswith("e") and not w.endswith("le") and len(w) > 2 else 0)
+    return max(1, n)
+
+
+def pace(piece, sr, line):
+    """How naturally a line moves: its speed (syllables a second over the whole line) and the longest stretch between one
+    word's start and the next (a drawn-out word or a silence in the middle of a sentence). After a comma or a full stop a
+    short pause belongs; nowhere does a person hold a word or a silence for a second."""
+    heard, starts = hear(piece, sr)
+    said = line["text"].split()
+    pieces = [len([x for x in w.split("-") if x]) for w in said]
+    out = {"rate": round(sum(syllables(w) for w in said) / (len(piece) / sr), 2), "longest": 0.0, "where": "", "holds": [],
+           "heard": heard, "ok": words(heard) == words(line["text"]) and len(starts) == sum(pieces)}
+    if not out["ok"]:
+        return out
+    firsts, i = [], 0
+    for n in pieces:
+        firsts.append(starts[i])
+        i += n
+    ends = firsts[1:] + [len(piece) / sr - 0.10]
+    for k, (w, a, b) in enumerate(zip(said, firsts, ends)):
+        out["holds"].append((w, round(b - a, 2), k == len(said) - 1))
+        if b - a > out["longest"]:
+            out["longest"], out["where"] = round(b - a, 2), w
+    return out
+
+
+def allowed(word, last):
+    """How long a word may take, with the pause after it, before it drags: a sentence ending inside a line may be followed
+    by a short beat, a comma by a shorter one; a word in mid-sentence, or a line's last word (its pause comes after the
+    line), by none."""
+    if not last and word[-1] in ".?!":
+        return 1.05
+    if not last and word[-1] in ",;:":
+        return 0.95
+    return 0.85
+
+
+def unnatural(p, line):
+    """What a listener would hear as unnaturally slow in a line: [] when nothing."""
+    bad = []
+    n = sum(syllables(w) for w in line["text"].split())
+    if n >= 8 and p["rate"] < 3.6:
+        bad.append(f"{line['id']} reads at {p['rate']} syllables a second")
+    for w, hold, last in p["holds"]:
+        if hold > allowed(w, last):
+            bad.append(f"{line['id']} holds \"{w}\" for {hold}s")
+    return bad
 
 
 def take_fit(scene, m, wpm, ref):
@@ -268,7 +361,7 @@ def perform(voice, script, scene, ls, seed):
     v = script["voice"]
     y, sr = take(voice, " ".join(said(l, v.get("say", {})) for l in ls), v["dials"][scene], seed)
     pieces, heard = split_lines(y, sr, [l["text"] for l in ls])
-    return ([beat(trim(p, sr), sr, l) for p, l in zip(pieces, ls)] if pieces else None), sr, heard
+    return ([beat(tighten(trim(p, sr), sr), sr, l) for p, l in zip(pieces, ls)] if pieces else None), sr, heard
 
 
 def main():
@@ -296,8 +389,15 @@ def main():
             y = np.concatenate(pieces)
             m = measure(y, sr)
             wpm = sum(len(words(l["text"])) for l in ls) / (len(y) / sr) * 60
-            fit = take_fit(scenes[name], m, wpm, ref)
-            print(f"{key} seed {seed}: fit {fit:.2f} ({wpm:.0f} wpm, {m['f0']:.0f} Hz, {m['loud']:.1f} dB) in {time.time() - t0:.0f}s")
+            paces = [pace(p, sr, l) for p, l in zip(pieces, ls)]
+            misheard = [f"{l['id']}: {p['heard']}" for p, l in zip(paces, ls) if not p["ok"]]
+            if misheard:   # each line, read back on its own, must also be word for word: the final check reads them so
+                print(f"{key} seed {seed}: a line differs when read back on its own, not used: {'; '.join(misheard)}")
+                continue
+            slow = sum((unnatural(p, l) for p, l in zip(paces, ls)), [])
+            fit = take_fit(scenes[name], m, wpm, ref) + 3 * len(slow)
+            print(f"{key} seed {seed}: fit {fit:.2f} ({wpm:.0f} wpm, {m['f0']:.0f} Hz, {m['loud']:.1f} dB) in {time.time() - t0:.0f}s"
+                  + (f"; unnaturally slow: {'; '.join(slow)}" if slow else ""))
             if best is None or fit < best[0]:
                 best = (fit, seed, pieces, sr, m)
         if best is None:
@@ -341,6 +441,15 @@ def main():
             tm["words"] = [{"w": w, "t": round(tm["start"] + s, 3)} for w, s in zip(said_words, firsts)]
 
     report = scene_report(scenes, clips, lines)
+    paces = {l["id"]: pace(clips[l["id"]][0], sr, l) for l in lines}
+    slow = sum((unnatural(paces[l["id"]], l) for l in lines), [])
+    report["pace"] = {"syllables_per_second": round(sum(sum(syllables(w) for w in l["text"].split()) for l in lines)
+                                                    / sum(len(clips[l["id"]][0]) / sr for l in lines), 2),
+                      "slowest_line": min((p["rate"], i) for i, p in paces.items() if sum(syllables(w) for w in next(
+                          l for l in lines if l["id"] == i)["text"].split()) >= 8),
+                      "longest_hold": max((p["longest"], i, p["where"]) for i, p in paces.items()),
+                      "longest_pause_between_lines": max(l["pause"] for l in lines), "unnatural": slow}
+    print("pace:", json.dumps(report["pace"]))
     for name, r in report["scenes"].items():
         print(f"{name:7} pitch {r['register']:+5.2f} st (map {r['register_target']:+d})  pace {r['wpm']:3d} wpm (map {r['wpm_target']})"
               f"  loudness {r['loudness']:+5.2f} dB (energy {r['energy']})")

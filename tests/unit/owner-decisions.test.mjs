@@ -196,6 +196,31 @@ test("2026-12-02: the story film's voiceover is performed by an open-source male
   has(read("hero-video/tools/mix.py"), /from clock import film_time as F/, "hero-video/tools/mix.py: the sounds tied to the picture no longer follow the voiceover's pace");
 });
 
+test("2026-12-05: the story film's narrator speaks at a natural, quicker pace: no drawn-out words, no long silences, no slow lines", () => {
+  // The owner heard "But a happy customer is a quiet one" (0:14) drag in a way no person speaks: the voice was slowed to
+  // 58% to reach a slow target, and pauses of up to 1.5 s sat between lines (1.8 s inside one). Measured from the
+  // voiceover's word timings (hero-video/audio/timings.json).
+  const t = JSON.parse(read("hero-video/audio/timings.json"));
+  const syl = (w) => { w = w.toLowerCase().replace(/[^a-z]/g, ""); let n = (w.match(/[aeiouy]+/g) || []).length; if (w.length > 2 && w.endsWith("e") && !w.endsWith("le")) n--; return Math.max(1, n); };
+  const r2 = (x) => Math.round(x * 100) / 100;   // timings are stored to the millisecond: compare to the hundredth
+  let all = 0, time = 0;
+  t.lines.forEach((l, i) => {
+    const n = l.text.split(/\s+/).reduce((a, w) => a + syl(w), 0), d = l.end - l.start;
+    all += n; time += d;
+    if (n >= 8) assert.ok(n / d >= 3.5, `line ${l.id} ("${l.text}") reads at ${(n / d).toFixed(2)} syllables a second: unnaturally slow`);
+    assert.ok(l.words, `line ${l.id} has no word timings: run hero-video/tools/voice.py`);
+    // a word with the pause after it: a short beat may follow a sentence's end inside a line, a shorter one a comma
+    const starts = l.words.map((w) => w.t).concat(l.end - 0.1);
+    l.words.forEach((w, k) => {
+      const last = k === l.words.length - 1, allow = !last && /[.?!]$/.test(w.w) ? 1.1 : !last && /[,;:]$/.test(w.w) ? 1.0 : 0.9;
+      assert.ok(r2(starts[k + 1] - starts[k]) <= allow,
+        `line ${l.id} holds "${w.w}" (or a silence after it) for ${(starts[k + 1] - starts[k]).toFixed(2)} s: no one speaks like that`);
+    });
+    if (t.lines[i + 1]) assert.ok(r2(t.lines[i + 1].start - l.end) <= 0.9, `${(t.lines[i + 1].start - l.end).toFixed(2)} s of silence after line ${l.id}: the read drags`);
+  });
+  assert.ok(all / time >= 3.9, `the narration averages ${(all / time).toFixed(2)} syllables a second: the owner asked for a quicker pace`);
+});
+
 test("2026-11-18: in the story film, the headlights of your van come on as the phone rings at your shop, not before", () => {
   const ring = read("hero-video/src/story.js").match(/\n  shot\([\d.]+, 'ringYours', \(t\) => \{([\s\S]*?)\n  \}\);/);
   assert.ok(ring, "hero-video/src/story.js: the shot where the phone rings at your shop (ringYours) is gone");

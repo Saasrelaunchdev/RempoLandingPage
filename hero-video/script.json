@@ -1,6 +1,6 @@
 {
   "title": "Your reputation, as good as your work",
-  "about": "The hero video's narration, one line per entry, and how it is performed. tools/voice.py reads it to make the voiceover, tools/render.mjs to time the scenes and write the captions. The words (text) are the captions, word for word. The performance is the tonality map: each scene's feeling, energy (1 quiet to 5 full), pace (wpm, words a minute while speaking), register (pitch level in semitones against the opening) and a direction in plain English; each line's words to land on, its own direction, the pause after it, and, where a pause belongs inside it, the text as read (read). Claim rules (GTM brain, Phase 3 and 6): no promised reviews, ratings, rankings, calls or jobs; every statistic carries its source on screen; never blame staff; the same honest ask to every customer; no em dashes.",
+  "about": "The hero video's narration, one line per entry, and how it is performed. tools/voice.py reads it to make the voiceover, tools/render.mjs to time the scenes and write the captions. The words (text) are the captions, word for word. The performance is the tonality map: each scene's feeling, energy (1 quiet to 5 full), pace (wpm, words a minute while speaking), register (pitch level in semitones against the opening) and a direction in plain English; each line's words to land on, its own direction, the pause after it,. Claim rules (GTM brain, Phase 3 and 6): no promised reviews, ratings, rankings, calls or jobs; every statistic carries its source on screen; never blame staff; the same honest ask to every customer; no em dashes.",
   "voice": {
     "narrator": "male",
     "engine": "Chatterbox 0.1.7 (Resemble AI, 0.5B), run on the CPU",
@@ -11,43 +11,43 @@
     "dials": {
       "work": {
         "exaggeration": 0.55,
-        "tempo": 0.79,
+        "tempo": 0.9,
         "pitch": 0.0,
         "cfg": 0.5
       },
       "quiet": {
         "exaggeration": 0.4,
-        "tempo": 0.58,
+        "tempo": 0.88,
         "pitch": -0.4,
         "cfg": 0.35
       },
       "search": {
         "exaggeration": 0.4,
-        "tempo": 0.65,
+        "tempo": 0.82,
         "pitch": -1.5,
         "cfg": 0.35
       },
       "cost": {
         "exaggeration": 0.35,
-        "tempo": 0.52,
+        "tempo": 0.75,
         "pitch": 0.0,
         "cfg": 0.4
       },
       "rempo": {
         "exaggeration": 0.85,
-        "tempo": 0.6,
+        "tempo": 0.82,
         "pitch": 0.4,
         "cfg": 0.5
       },
       "after": {
         "exaggeration": 0.55,
-        "tempo": 0.7,
+        "tempo": 0.85,
         "pitch": -0.3,
         "cfg": 0.45
       },
       "close": {
         "exaggeration": 0.4,
-        "tempo": 0.78,
+        "tempo": 0.9,
         "pitch": -0.5,
         "cfg": 0.3
       }
@@ -89,16 +89,16 @@
     "say": {},
     "roomToneDb": -62,
     "takes": {
-      "work": 1149,
-      "quiet": 1065,
+      "work": 1052,
       "search.1": 1298,
-      "search.2": 1104,
-      "cost.1": 1175,
+      "search.2": 1298,
+      "cost.1": 1078,
       "cost.2": 1078,
-      "rempo.1": 1091,
-      "rempo.2": 1285,
-      "after": 1162,
-      "close": 1065
+      "rempo.1": 1382,
+      "rempo.2": 1479,
+      "after": 1259,
+      "close": 1065,
+      "quiet": 1453
     }
   },
   "casting": "A man in his forties, a low, warm voice with a little grit, plainspoken American. He sounds like someone who has run a service truck, not a radio announcer, and talks to the owner as a peer, across the counter.",
@@ -106,51 +106,51 @@
     "work": {
       "feel": "proud and warm",
       "energy": 3,
-      "wpm": 150,
+      "wpm": 170,
       "register": 0,
       "direct": "Warm and proud, relaxed and conversational, like one shop owner talking to another across the counter, with a smile in the voice. Let the list build: keep each item open and settle only on the last word."
     },
     "quiet": {
       "feel": "knowing, gentle, a little rueful",
       "energy": 2,
-      "wpm": 135,
+      "wpm": 165,
       "register": -1,
-      "direct": "Slower and softer. Knowing and gentle, a little rueful, sympathetic to the customer and never blaming anyone. A small exhale on 'life happens'. The last sentence a touch quicker and matter-of-fact."
+      "direct": "Softer, knowing and gentle, at an easy conversational pace, a little rueful, sympathetic to the customer and never blaming anyone. A small exhale on 'life happens'. The last sentence a touch quicker and matter-of-fact."
     },
     "search": {
       "feel": "hushed suspense, then the sting",
       "energy": 2,
-      "wpm": 140,
+      "wpm": 165,
       "register": -2,
-      "direct": "Lower and closer, hushed, like a story told late at night. A little urgency when she grabs her phone. A small lift of hope on 'the better rating', then slow and heavy from 'But'. The rival's sentence plain and quick. After a full pause, 'She calls them.' quiet, low and flat, with no drama."
+      "direct": "Lower and closer, hushed, like a story told late at night. A little urgency when she grabs her phone. A small lift of hope on 'the better rating', then slow and heavy from 'But'. The rival's sentence plain and quick. After a short beat, 'She calls them.' quiet and matter-of-fact, with no drama."
     },
     "cost": {
       "feel": "plain facts, then regret",
       "energy": 2,
-      "wpm": 140,
+      "wpm": 165,
       "register": -1,
-      "direct": "Plain and steady, facts you would tell a friend, with no sales lift. Slow down into 'proof you earned, and never got to use', the heart of it. 'You did the better work.' Then a beat. 'They just had the proof.' with quiet conviction, ending low."
+      "direct": "Plain and steady, facts you would tell a friend, with no sales lift. Lean into 'proof you earned, and never got to use', the heart of it. 'You did the better work.' Then a beat. 'They just had the proof.' with quiet conviction, ending low."
     },
     "rempo": {
       "feel": "relief, the turn to hope",
       "energy": 4,
-      "wpm": 155,
+      "wpm": 175,
       "register": 1,
       "direct": "Brighter and warmer, with more energy: the turn to relief and hope, but sure and unhurried, never hype and never salesy. Tell the steps simply, like showing someone how it works. 'Then one reminder.' light, almost a shrug. Mean the word 'honest', and smile on 'you never have to run it'."
     },
     "after": {
       "feel": "settled satisfaction",
       "energy": 3,
-      "wpm": 145,
+      "wpm": 170,
       "register": 0,
       "direct": "Settled and satisfied. 'Every customer asked. Every review answered.' as two even beats. Then softer and warm as the night search comes back, landing on 'already know'."
     },
     "close": {
       "feel": "quiet confidence",
       "energy": 2,
-      "wpm": 120,
+      "wpm": 150,
       "register": -1,
-      "direct": "Quiet confidence, low, warm and unhurried. 'Rempo.' Then a breath. Then 'Your reputation, as good as your work.' with no announcer lift at the end."
+      "direct": "Quiet confidence, warm and easy. 'Rempo.' Then a short breath. Then 'Your reputation, as good as your work.' with no announcer lift at the end."
     }
   },
   "leadIn": 1.6,
@@ -159,7 +159,7 @@
     {
       "id": "A1",
       "scene": "work",
-      "pause": 0.45,
+      "pause": 0.35,
       "text": "Your crew does great work.",
       "land": [
         "great work"
@@ -169,7 +169,7 @@
     {
       "id": "A2",
       "scene": "work",
-      "pause": 1.0,
+      "pause": 0.7,
       "text": "Furnaces fixed the same day. Leaks found on the first visit. Customers who'd recommend you to anyone.",
       "land": [
         "anyone"
@@ -179,17 +179,17 @@
     {
       "id": "B1",
       "scene": "quiet",
-      "pause": 0.6,
+      "pause": 0.4,
       "text": "But a happy customer is a quiet one.",
       "land": [
         "quiet"
       ],
-      "direct": "Slower, softer and knowing; lean on 'quiet'."
+      "direct": "Softer and knowing, at a natural pace; lean on 'quiet'."
     },
     {
       "id": "B2",
       "scene": "quiet",
-      "pause": 0.5,
+      "pause": 0.4,
       "text": "They mean to leave a review. Then dinner happens, the kids happen, life happens.",
       "land": [
         "life happens"
@@ -199,7 +199,7 @@
     {
       "id": "B3",
       "scene": "quiet",
-      "pause": 1.1,
+      "pause": 0.75,
       "text": "And by then, everyone at the shop is on to the next call.",
       "land": [
         "next call"
@@ -209,7 +209,7 @@
     {
       "id": "C1",
       "scene": "search",
-      "pause": 0.5,
+      "pause": 0.4,
       "text": "Tonight, a homeowner across town finds water on her basement floor.",
       "land": [
         "basement floor"
@@ -219,7 +219,7 @@
     {
       "id": "C2",
       "scene": "search",
-      "pause": 0.7,
+      "pause": 0.45,
       "text": "She grabs her phone and searches for a plumber.",
       "land": [
         "plumber"
@@ -229,7 +229,7 @@
     {
       "id": "C3",
       "scene": "search",
-      "pause": 0.5,
+      "pause": 0.4,
       "text": "Your shop has the better rating. But your newest review is five months old, with no reply.",
       "land": [
         "better rating",
@@ -241,7 +241,7 @@
     {
       "id": "C4",
       "scene": "search",
-      "pause": 1.3,
+      "pause": 0.7,
       "text": "The shop down the road got one two days ago, and answered every review.",
       "land": [
         "every review"
@@ -251,17 +251,17 @@
     {
       "id": "C5",
       "scene": "search",
-      "pause": 1.4,
+      "pause": 0.85,
       "text": "She calls them.",
       "land": [
         "them"
       ],
-      "direct": "After a full pause: quiet, low and flat. No drama; the silence does the work."
+      "direct": "After a short beat: quiet and matter-of-fact. No drama."
     },
     {
       "id": "D1",
       "scene": "cost",
-      "pause": 0.45,
+      "pause": 0.35,
       "text": "Three out of four people look for reviews from the last three months.",
       "land": [
         "last three months"
@@ -272,7 +272,7 @@
     {
       "id": "D2",
       "scene": "cost",
-      "pause": 0.8,
+      "pause": 0.5,
       "text": "And four in five lean toward a business that replies to all its reviews.",
       "land": [
         "all its reviews"
@@ -283,29 +283,28 @@
     {
       "id": "D3",
       "scene": "cost",
-      "pause": 0.7,
+      "pause": 0.45,
       "text": "So every great job that never becomes a review is proof you earned, and never got to use.",
       "land": [
         "never got to use"
       ],
-      "direct": "Slower and reflective, the heart of the film; regret on 'never got to use'."
+      "direct": "Reflective, the heart of the film; regret on 'never got to use'."
     },
     {
       "id": "D4",
       "scene": "cost",
-      "pause": 1.3,
+      "pause": 0.8,
       "text": "You did the better work. They just had the proof.",
-      "read": "You did the better work... They just had the proof.",
       "land": [
         "better work",
         "proof"
       ],
-      "direct": "Quiet conviction. 'You did the better work.' A beat. 'They just had the proof.' ending low."
+      "direct": "Quiet conviction. 'You did the better work.' A short beat. 'They just had the proof.' ending low."
     },
     {
       "id": "E1",
       "scene": "rempo",
-      "pause": 0.6,
+      "pause": 0.45,
       "text": "Rempo runs your Google reviews for you.",
       "land": [
         "for you"
@@ -315,7 +314,7 @@
     {
       "id": "E2",
       "scene": "rempo",
-      "pause": 0.45,
+      "pause": 0.35,
       "text": "We connect to the software you already log jobs in.",
       "land": [
         "already"
@@ -325,7 +324,7 @@
     {
       "id": "E3",
       "scene": "rempo",
-      "pause": 0.5,
+      "pause": 0.4,
       "text": "When a job is marked complete, your customer gets a thank-you with your crew's photo and their first name. Then one reminder.",
       "land": [
         "crew's photo",
@@ -337,7 +336,7 @@
     {
       "id": "E4",
       "scene": "rempo",
-      "pause": 0.45,
+      "pause": 0.35,
       "text": "Every review gets a reply, written for that review.",
       "land": [
         "that review"
@@ -347,7 +346,7 @@
     {
       "id": "E5",
       "scene": "rempo",
-      "pause": 1.1,
+      "pause": 0.75,
       "text": "The same honest ask to every customer, and you never have to run it.",
       "land": [
         "honest",
@@ -358,7 +357,7 @@
     {
       "id": "F1",
       "scene": "after",
-      "pause": 0.7,
+      "pause": 0.45,
       "text": "Every customer asked. Every review answered.",
       "land": [
         "asked",
@@ -369,7 +368,7 @@
     {
       "id": "F2",
       "scene": "after",
-      "pause": 1.5,
+      "pause": 0.9,
       "text": "So the next time someone searches at nine at night, they see what your customers already know.",
       "land": [
         "already know"
@@ -381,12 +380,11 @@
       "scene": "close",
       "pause": 0,
       "text": "Rempo. Your reputation, as good as your work.",
-      "read": "Rempo... Your reputation, as good as your work.",
       "land": [
         "Rempo",
         "your work"
       ],
-      "direct": "Quiet confidence. 'Rempo.' Then a breath. 'Your reputation, as good as your work.' low and warm, no lift at the end."
+      "direct": "Quiet confidence. 'Rempo.' A short breath. 'Your reputation, as good as your work.' low and warm, no lift at the end."
     }
   ]
 }
