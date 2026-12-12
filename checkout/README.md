@@ -3,16 +3,18 @@
 A buyer comes from either page: the landing page's "Get started", or the Meta ads page's "Rather skip the call? Get
 started" (after the Gap Check and the call booking; `/start` then fills in the name, business, email and phone the Gap
 Check has). They answer three questions on `/start`, see their plan and its price, pay in Stripe's checkout, and land on
-`/start/welcome` with the founder's onboarding link right there. Within seconds the same link is in their inbox (the
-onboarding email, sent by the site through Resend) and they are a tagged contact in the founder's GoHighLevel. What
-happens in GoHighLevel after that (reminders, the call) is the founder's; no workflow is needed for the email.
+`/start/welcome`: "You're in.", Sam's welcome video, and the setup-call calendar right under it (see "The thank-you
+page" below). Within seconds the onboarding email (the founder's onboarding link, sent by the site through Resend) is in
+their inbox and they are a tagged contact in the founder's GoHighLevel. What happens in GoHighLevel after that
+(reminders, the call) is the founder's; no workflow is needed for the email.
 
 ```
 landing page "Get started" ─┐
 Meta ads page "Get started" ─┴─▶ /start (once /api/checkout says open; until then the call form, or no link)
 /start ──POST──▶ /api/checkout ──▶ Supabase: the lead "checkout-start" (best effort)
                        └──▶ Stripe: a Checkout Session (prices read from Stripe by lookup key) ──▶ the buyer pays
-Stripe ──redirect──▶ /start/welcome ──▶ /api/checkout?session_id=... ──▶ "You're in" + the onboarding link, filled in
+Stripe ──redirect──▶ /start/welcome: "You're in", Sam's video, the setup-call calendar (GoHighLevel's widget)
+                       └──▶ /api/checkout?session_id=... : paid, or still clearing (nothing about the buyer)
 Stripe ──webhook──▶ /api/stripe-webhook ──▶ Supabase: public.purchases (once per session)
                        ├──▶ the buyer: the onboarding email with the same link (Resend, once per purchase)
                        ├──▶ GoHighLevel: contact upserted, tag rempo-paid (+ plan tags, rempo-from-<page>), a note
@@ -53,7 +55,9 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 |---|---|
 | Plans to sell online | Stripe: prices are created only for those plans (a plan with no prices is not on sale) |
 | Done For You: monthly, yearly and setup prices; the tune-up add-on | Stripe prices with the lookup keys `rempo_dfy_monthly`, `rempo_dfy_annual`, `rempo_dfy_setup`, `rempo_gbp_tuneup` |
-| Engine software and 7-Day Jumpstart prices (only if sold online) | Stripe prices: `rempo_engine_*`, `rempo_jumpstart`, `rempo_reply_catchup` |
+| Engine software prices (only if sold online) | Stripe prices: `rempo_engine_*`. The 7-Day Jumpstart is not sold online (owner, 2026-12-12): create no `rempo_jumpstart` price, so its buyers go to the call. The thank-you page is made for the monthly plans' setup call |
+| Sam's welcome video: the Mux playback ID | `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` (until then the thank-you page shows the poster and no player) |
+| The setup-call calendar: GoHighLevel's embed code or calendar ID, and its slot length | `start/welcome/index.html`, in place of the box that says to email (see "The thank-you page") |
 | Guarantee | `SETTINGS.guarantee` in `api/_lib/checkout/config.mjs` (none is shown until it is set) |
 | Sales tax | If yes: Stripe Tax set up in Stripe, then `STRIPE_AUTOMATIC_TAX=true` in Vercel |
 | Legal business name, mailing address | `legal-src/settings.mjs` (`legalName`, `address`) and `meta/content/site.mjs` (`company`, `postalAddress`), then both builds |
@@ -84,7 +88,7 @@ code changes.
 | | setup fee (charged with monthly, waived on yearly) | one-time | `rempo_dfy_setup` |
 | | GBP Tune-Up, offered as an optional add-on at checkout | one-time | `rempo_gbp_tuneup` |
 | Engine software ("Someone in my office") | monthly / yearly / setup | as above | `rempo_engine_monthly`, `rempo_engine_annual`, `rempo_engine_setup` |
-| 7-Day Jumpstart (no software, or "Not sure yet") | one payment | one-time | `rempo_jumpstart` |
+| 7-Day Jumpstart (no software, or "Not sure yet"): **not sold online** (owner, 2026-12-12), so create neither price; these buyers go to the call | one payment | one-time | `rempo_jumpstart` |
 | | Reply Catch-Up, optional add-on | one-time | `rempo_reply_catchup` |
 
 3 or more Google profiles, or "not sure" about the software, always go to the 15-minute call.
@@ -109,8 +113,10 @@ secret.
 2. **A Private Integration** in that sub-account (Settings > Private Integrations), with access to view and edit
    contacts. Its token (`pit-...`) is `GHL_TOKEN`.
 3. **The onboarding link** (`ONBOARDING_URL`): the GoHighLevel form or booking page where setup starts. The site
-   fills in the buyer's first name, email, phone and business (`first_name`, `email`, `phone`, `company_name`), shows
-   it on the thank-you page and emails it to the buyer. **No workflow is needed for that email.**
+   fills in the buyer's first name, email, phone and business (`first_name`, `email`, `phone`, `company_name`) and
+   emails it to the buyer. **No workflow is needed for that email.** Since 2026-12-12 the thank-you page books the setup
+   call instead of showing this link; if setup now starts with that call, this link can be the same calendar's booking
+   page, so the email and the page give the buyer the same next step.
 4. **Follow-ups (optional):** a workflow on "Contact Tag added: `rempo-paid`" for what comes after the email: a
    reminder if setup has not started, a text, the call. Every purchase also gets `rempo-plan-<plan>`,
    `rempo-billing-<monthly|annual|once>`, `rempo-profiles-<n>`, the page the buyer came from (`rempo-from-landing-page`
@@ -166,8 +172,8 @@ Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_K
 1. Set the test variables for Preview (or Production while closed), redeploy, open `/api/checkout?health=1`: fix what it lists until `"ready": true`.
 2. On the preview, click "Get started" on the landing page (it goes to `/start`), answer, pay with card
    `4242 4242 4242 4242`, any future date, any CVC. Use your own email as the buyer's.
-3. Expect: the thank-you page with the onboarding link and the line saying it is on its way; within a minute, the
-   `[TEST]` onboarding email in your inbox with the same link; a contact in GoHighLevel tagged `rempo-paid`,
+3. Expect: the thank-you page with the test-mode pill, "You're in.", Sam's video and the setup-call calendar; within a
+   minute, the `[TEST]` onboarding email in your inbox with the onboarding link; a contact in GoHighLevel tagged `rempo-paid`,
    `rempo-from-landing-page` and `rempo-test-mode` with the order in a note; a `[TEST]` email and Slack message for
    the team saying the onboarding email was sent; a row in Supabase > `purchases`.
 4. The Meta ads page: on the preview's `/customers`, finish the Gap Check and book the call; "Rather skip the call? Get
@@ -184,6 +190,32 @@ Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_K
    landing page (`SITE.checkoutUrl` and `SITE.checkoutCheck` in `index.html`) and the Meta ads page (`checkoutUrl` and
    `checkoutCheck` in `meta/content/site.mjs`). Nothing else to change. To close it again, remove `CHECKOUT_OPEN` and
    redeploy: both pages go back to the call form.
+
+## The thank-you page (`/start/welcome`)
+
+One job: booking the setup call (owner, 2026-12-12; the onboarding video script of Dec 2 and the edit's README). Every
+buyer lands here, from either page. Top to bottom: the logo alone, "You're in." and one line, Sam's welcome video, the
+GoHighLevel setup-call calendar directly under it with nothing between them (the video's last frame says "Pick a time
+below" and points down at it), then what to have ready, three facts on what happens after the call, the questions
+address, "Read the transcript", and the footer with the legal links and Cookie settings.
+
+- **Nothing about the buyer.** The page shows no name or email, and `/api/checkout?session_id=` tells it only whether
+  the payment went through or is still clearing (a bank debit), and whether it was a test. The page then takes the
+  session id out of the address. Opened directly, it works the same, with the line for a payment that went through.
+- **The video** is the VSL's player (`/assets/vsl.js`, the Meta ads page's configuration): the poster from
+  `media/welcome/` (made by `node tools/welcome-poster.mjs "<the poster .jpg>"`) is the page's largest paint; the
+  player comes in over it once `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` is set, muted with "Tap for sound", inline
+  on phones, Mux Data and its cookies off, no chapters, no caption track (the captions are in the picture). Name the
+  asset "Welcome to Rempo: your next step" in Mux: the player shows the asset's name whenever its controls are visible.
+- **The calendar** is GoHighLevel's booking widget, as an iframe written into the page's HTML, so it loads with the page
+  and never waits for the video. Paste only the embed code's `<iframe>` (its `src` is the booking widget's address),
+  in place of the `data-calendar-pending` box, and leave out GoHighLevel's `form_embed.js`: that script would run
+  GoHighLevel's code inside our page, outside the consent rules, only to resize the frame. The calendar runs before any
+  cookie choice, so it must load no advertising or analytics tool: in GoHighLevel, give the setup-call calendar no
+  pixel or tracking code.
+- **No tracking here.** The page loads no pixel and no analytics in any consent state. The checkout reports no
+  purchase to Meta (see "On purpose, not built here"), so nothing is counted twice; a booking event needs its own
+  decision first.
 
 ## If something is off
 

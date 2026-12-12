@@ -13,7 +13,7 @@
 // Stripe sales on the same account (a Payment Link, an invoice) never reach GoHighLevel as a Rempo purchase.
 export const SOURCE = "rempo.io/start";
 
-// What a monthly plan's onboarding asks of the buyer: the thank-you page's words (start/welcome/index.html)
+// What a monthly plan's onboarding asks of the buyer, in the onboarding email (api/_lib/checkout/onboarding.mjs)
 const SETUP_FOUR_THINGS = "Our team needs four things from you, once: your job software connected, Google profile access, one team photo, and your texting details.";
 
 export const PLANS = {
@@ -24,8 +24,7 @@ export const PLANS = {
     blurb: "Our team runs your Google reviews for you. You give us access once, then we run it.",
     includes: ["Every completed job asked, with your team's photo", "One reminder, then we stop", "A reply written for each review",
       "A monthly report, sent to you", "Setup done by our team"],
-    // What the onboarding asks of the buyer, in the onboarding email (api/_lib/checkout/onboarding.mjs). The thank-you
-    // page's words.
+    // What the onboarding asks of the buyer, in the onboarding email (api/_lib/checkout/onboarding.mjs)
     setupAsk: SETUP_FOUR_THINGS,
     mode: "subscription",
     prices: { monthly: "rempo_dfy_monthly", annual: "rempo_dfy_annual", setup: "rempo_dfy_setup" },
@@ -66,7 +65,7 @@ export const SETTINGS = {
   // Until the business and its attorney settle the terms, no guarantee is shown anywhere.
   guarantee: null,
   supportEmail: "support@rempo.io", // the same mailbox as legal-src/settings.mjs (emails.support)
-  // The buyer's details added to the onboarding link on the thank-you page, so the GoHighLevel form opens filled in:
+  // The buyer's details added to the onboarding link in the onboarding email, so the GoHighLevel form opens filled in:
   // query parameter -> detail. GoHighLevel's standard contact fields; checked against the form once its link is in.
   onboardingPrefill: { first_name: "firstName", email: "email", phone: "phone", company_name: "business" }
 };

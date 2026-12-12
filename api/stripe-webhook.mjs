@@ -14,8 +14,8 @@
 // Safe to receive twice: a purchase already handed off is not handed off again, and a buyer already emailed is not
 // emailed again. When GoHighLevel cannot be reached, the answer is an error, so Stripe sends the event again (for up to
 // three days) and the team is told once; an onboarding email that failed is tried again with it. An onboarding email
-// that fails on its own never fails the webhook: the buyer saw the link on the thank-you page, and the team's notice
-// says why it failed and gives the link to send them.
+// that fails on its own never fails the webhook: the thank-you page's setup-call calendar is the buyer's next step
+// either way, and the team's notice says why the email failed and gives the link to send them.
 // Written as a Web handler (POST(request)) because Stripe's signature covers the exact bytes it sent, and only the raw
 // body has them. Only sessions this site opened (metadata.source) are handled; anything else is acknowledged and ignored.
 import { SOURCE } from "./_lib/checkout/config.mjs";

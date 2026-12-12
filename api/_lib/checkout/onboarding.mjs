@@ -1,7 +1,8 @@
 // The buyer's next step once they have paid: the founder's onboarding link (ONBOARDING_URL, a GoHighLevel form or
-// booking page), filled in with the buyer's details. The thank-you page (/start/welcome) shows it at once, and the
-// Stripe webhook emails it to the buyer through Resend, once per purchase, so it waits in their inbox too. It is the
-// same for a buyer from the landing page and one from the Meta ads page: both buy on /start.
+// booking page), filled in with the buyer's details. The Stripe webhook emails it to the buyer through Resend, once per
+// purchase. (The thank-you page, /start/welcome, showed it too until 2026-12-12; at the owner's request it now books the
+// setup call, with Sam's welcome video.) It is the same for a buyer from the landing page and one from the Meta ads
+// page: both buy on /start.
 //
 // Settings, Vercel environment variables:
 //   ONBOARDING_URL         the founder's onboarding link (https://...)
@@ -82,7 +83,7 @@ export function planLine(p) {
     recurring && `${p.profiles} Google profile${p.profiles > 1 ? "s" : ""}`].filter(Boolean).join(", ");
 }
 
-// What the onboarding asks of the buyer, in the thank-you page's words; the plan's own line when it has one
+// What the onboarding asks of the buyer; the plan's own line when it has one
 export function setupAsk(p) {
   return (PLANS[p.plan] && PLANS[p.plan].setupAsk) || PLANS["done-for-you"].setupAsk;
 }

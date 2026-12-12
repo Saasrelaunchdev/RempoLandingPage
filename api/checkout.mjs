@@ -2,9 +2,9 @@
 //
 //   GET                     the plans on sale and their prices, read from Stripe by lookup key: what /start shows.
 //                           A plan whose prices are not in Stripe is not on sale; its buyers are sent to the call.
-//   GET ?session_id=cs_...  what the thank-you page (/start/welcome) shows: whether the payment went through, the buyer's
-//                           first name and email, the founder's onboarding link with their details filled in, and
-//                           whether the site emails that link to them too (the Stripe webhook does)
+//   GET ?session_id=cs_...  what the thank-you page (/start/welcome) needs: whether the payment went through or is still
+//                           clearing, and whether it was a test. Nothing about the buyer: the page shows none of it, and
+//                           anyone holding the address could read it (the onboarding link goes by email, from the webhook)
 //   GET ?health=1           what this deployment sees and what to fix: names and true or false, never a value
 //   POST                    the buyer's answers and details from /start: stored as the lead "checkout-start" (best
 //                           effort), then a Stripe Checkout Session is opened. Answers { url } for the browser to go to.
@@ -15,11 +15,11 @@ import { createHash } from "node:crypto";
 import { send, readJson, supabaseConfig, rest, deployment, notConnected } from "./_lib/lead-store.mjs";
 import { normalize, EMAIL, HONEYPOT } from "./_lib/lead-fields.mjs";
 import { notifyConfig } from "./_lib/lead-notify.mjs";
-import { PLANS, SETTINGS, SOURCE, checkoutOpenFlag } from "./_lib/checkout/config.mjs";
+import { SETTINGS, SOURCE, checkoutOpenFlag } from "./_lib/checkout/config.mjs";
 import { stripeConfig, stripe, stripeError, loadCatalog, publicPlan, sessionParams } from "./_lib/checkout/stripe.mjs";
-import { ghlConfig, ghlPing, ghlNotConnected, e164 } from "./_lib/checkout/ghl.mjs";
+import { ghlConfig, ghlPing, ghlNotConnected } from "./_lib/checkout/ghl.mjs";
 import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_lib/checkout/store.mjs";
-import { onboardingLink, onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
+import { onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
 import { routeFor } from "../assets/checkout-shared.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
@@ -76,7 +76,7 @@ async function catalog(res) {
   }
 }
 
-/* ---------- GET ?session_id=: the thank-you page (the onboarding link: api/_lib/checkout/onboarding.mjs) ---------- */
+/* ---------- GET ?session_id=: the thank-you page. The payment's state and test mode, nothing about the buyer ---------- */
 async function summary(res, sessionId) {
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return send(res, 400, { error: "invalid session" });
   const cfg = stripeConfig();
@@ -94,21 +94,11 @@ async function summary(res, sessionId) {
   const s = r.data, m = s.metadata || {};
   if (m.source !== SOURCE) return send(res, 404, { error: "not found", support: SETTINGS.supportEmail });
   const paid = s.status === "complete" && (s.payment_status === "paid" || s.payment_status === "no_payment_required");
-  const email = String((s.customer_details && s.customer_details.email) || s.customer_email || "");
-  const plan = PLANS[m.plan];
-  const onboardingUrl = paid ? onboardingLink({ firstName: m.first_name, email, phone: e164(m.phone), business: m.business }) : null;
   return send(res, 200, {
     paid,
     processing: s.status === "complete" && !paid,
     expired: s.status === "expired",
-    firstName: m.first_name || "",
-    business: m.business || "",
-    email,
-    plan: plan ? plan.label : "",
     test: !s.livemode,
-    onboardingUrl,
-    // The Stripe webhook emails the same link to the buyer, so the page can say it is on its way
-    emailed: Boolean(onboardingUrl && email && onboardingEmailConfig().ok),
     support: SETTINGS.supportEmail
   });
 }
