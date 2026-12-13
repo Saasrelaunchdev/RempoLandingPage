@@ -99,10 +99,12 @@ fieldset.st-card > .st-legend{float:left}
 /* The calendar: GoHighLevel's booking widget in a white card (the widget draws on white in both themes) */
 .wl-cal{margin-top:14px}
 .wl-cal-box{border-radius:var(--r-card);overflow:hidden;background:#fff;border:1px solid var(--c-line);box-shadow:var(--shadow-soft)}
-.wl-cal-box iframe{display:block;width:100%;border:0}
-.wl-cal-wait{display:grid;justify-items:center;gap:12px;padding:44px 24px;text-align:center;background:var(--c-surface);color:var(--c-text)}
+/* The frame's height: reserved close to the calendar's own, so the page barely moves when the calendar reports its real
+   height (welcome.mjs sets it then). Without that report it stays this tall and scrolls inside. */
+.wl-cal-box{--cal-h:720px}
+.wl-cal-frame{display:block;width:100%;height:var(--cal-h);border:0}
+.wl-cal-wait{display:grid;align-content:start;justify-content:center;justify-items:center;gap:12px;min-height:var(--cal-h);padding:56px 24px 24px;text-align:center;background:var(--c-surface);color:var(--c-text-2)}
 .wl-cal-wait .ic{width:30px;height:30px;color:var(--c-accent-text)}
-.wl-cal-wait a{color:var(--c-accent-text);font-weight:600}
 
 /* Under the calendar: short, quieter than it */
 .wl-more{display:grid;gap:14px;margin-top:32px}
@@ -151,6 +153,7 @@ fieldset.st-card > .st-legend{float:left}
   .st-pay{min-height:56px}
   /* The thank-you page: the video and the calendar edge to edge of the column, "Tap for sound" sized for a thumb */
   .vsl-frame,.wl-cal-box{border-radius:16px}
+  .wl-cal-box{--cal-h:880px}   /* the calendar stacks its days and times on a phone */
   .vsl-sound{padding:10px}
   .vsl-sound span{gap:8px;min-height:44px;box-sizing:border-box;padding:6px 14px 6px 6px;font-size:14.5px}
   .wl-card{padding:18px}

@@ -57,7 +57,7 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Done For You: monthly, yearly and setup prices; the tune-up add-on | Stripe prices with the lookup keys `rempo_dfy_monthly`, `rempo_dfy_annual`, `rempo_dfy_setup`, `rempo_gbp_tuneup` |
 | Engine software prices (only if sold online) | Stripe prices: `rempo_engine_*`. The 7-Day Jumpstart is not sold online (owner, 2026-12-12): create no `rempo_jumpstart` price, so its buyers go to the call. The thank-you page is made for the monthly plans' setup call |
 | Sam's welcome video: the Mux playback ID | `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` (until then the thank-you page shows the poster and no player) |
-| The setup-call calendar: GoHighLevel's embed code or calendar ID, and its slot length | `start/welcome/index.html`, in place of the box that says to email (see "The thank-you page") |
+| The setup-call calendar: GoHighLevel's embed code or calendar ID, and its slot length | `start/welcome/index.html`, in place of the placeholder (see "The thank-you page") |
 | Guarantee | `SETTINGS.guarantee` in `api/_lib/checkout/config.mjs` (none is shown until it is set) |
 | Sales tax | If yes: Stripe Tax set up in Stripe, then `STRIPE_AUTOMATIC_TAX=true` in Vercel |
 | Legal business name, mailing address | `legal-src/settings.mjs` (`legalName`, `address`) and `meta/content/site.mjs` (`company`, `postalAddress`), then both builds |
@@ -208,11 +208,15 @@ address, "Read the transcript", and the footer with the legal links and Cookie s
   on phones, Mux Data and its cookies off, no chapters, no caption track (the captions are in the picture). Name the
   asset "Welcome to Rempo: your next step" in Mux: the player shows the asset's name whenever its controls are visible.
 - **The calendar** is GoHighLevel's booking widget, as an iframe written into the page's HTML, so it loads with the page
-  and never waits for the video. Paste only the embed code's `<iframe>` (its `src` is the booking widget's address),
-  in place of the `data-calendar-pending` box, and leave out GoHighLevel's `form_embed.js`: that script would run
-  GoHighLevel's code inside our page, outside the consent rules, only to resize the frame. The calendar runs before any
-  cookie choice, so it must load no advertising or analytics tool: in GoHighLevel, give the setup-call calendar no
-  pixel or tracking code.
+  and never waits for the video. Buyers book in it on the page. Put in only the embed code's `<iframe>`, as
+  `<iframe class="wl-cal-frame" id="setup-calendar" src="<the widget's address>" title="Book your setup call"></iframe>`,
+  in place of the `data-calendar-pending` placeholder (the address is `https://api.leadconnectorhq.com/widget/booking/<id>`,
+  or the same path on a white-label domain). Leave out GoHighLevel's `form_embed.js`: in our page it would store a
+  contact fingerprint and the visit's details in rempo.io's storage, pass the page's address to GoHighLevel and could
+  rewrite it, all before any cookie choice. Its one job here, sizing the frame, is done by `start/welcome.mjs` with the
+  same iframe-resizer messages the widget answers. The calendar runs before any cookie choice, so it must load no
+  advertising or analytics tool: in GoHighLevel, give the setup-call calendar no pixel or tracking code. The test
+  "until the calendar is in" stays a todo in `npm run test:e2e` until the iframe is there.
 - **No tracking here.** The page loads no pixel and no analytics in any consent state. The checkout reports no
   purchase to Meta (see "On purpose, not built here"), so nothing is counted twice; a booking event needs its own
   decision first.

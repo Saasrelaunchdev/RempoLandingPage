@@ -37,6 +37,21 @@ const PLAYER = `<!doctype html><meta charset="utf-8"><body style="margin:0;backg
   send("ready", { src: location.href });
 </script>`;
 const TEST_ID = "WelcomeTestPlayback0123456789";
+// GoHighLevel's booking widget, as the page meets it: the iframe-resizer side. It waits for the page's opening message,
+// answers with its height, and reports a new height when the visitor moves on (here, after 400 ms). It records what the
+// page sent it.
+const CAL_SRC = "https://api.leadconnectorhq.com/widget/booking/TestSetupCalendar01";
+const WIDGET = `<!doctype html><meta charset="utf-8"><body style="margin:0;font:16px sans-serif">Pick a date<script>
+  window.got = [];
+  addEventListener("message", (e) => {
+    got.push(String(e.data));
+    if (typeof e.data !== "string" || !e.data.startsWith("[iFrameSizer]setup-calendar:")) return;
+    if (got.length > 1) return;
+    parent.postMessage("[iFrameSizer]setup-calendar:1234:600:init", "*");
+    setTimeout(() => parent.postMessage("[iFrameSizer]setup-calendar:1310:600:resizeObserver", "*"), 400);
+  });
+</script>`;
+const CAL_IFRAME = `<iframe class="wl-cal-frame" id="setup-calendar" src="${CAL_SRC}" title="Book your setup call"></iframe>`;
 const PAGE = "/start/welcome";
 const PAID = "Your payment went through, and your receipt is on its way to your inbox.";
 const CLEARING = "Your payment is still clearing. We'll email you as soon as it goes through.";
@@ -56,7 +71,7 @@ const PC = { viewport: { width: 1440, height: 900 } };
 
 // Opens the page. session: what /api/checkout answers about the session (an object, a status number, or "abort");
 // video: true sets a test playback ID; consent: "denied" | "granted" | "gpc"; mux: "hang" never answers the player.
-async function open(path = PAGE, { opts = PC, session, video = false, consent, mux, before: prep } = {}) {
+async function open(path = PAGE, { opts = PC, session, video = false, calendar = false, consent, mux, before: prep } = {}) {
   const ctx = await browser.newContext(opts);
   const seen = { mux: [], trackers: [], api: [], requests: [] };
   ctx.on("request", (r) => { const u = r.url(); seen.requests.push(u); if (TRACKERS.test(new URL(u).hostname)) seen.trackers.push(u); });
@@ -72,6 +87,19 @@ async function open(path = PAGE, { opts = PC, session, video = false, consent, m
     if (typeof session === "number") return route.fulfill({ status: session, contentType: "application/json", body: "{}" });
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session || {}) });
   });
+  // The calendar: the embed's iframe in place of the placeholder, as it will be once the owner sends it
+  await ctx.route(/^https:\/\/api\.leadconnectorhq\.com\//, (route) => {
+    seen.calendar = (seen.calendar || []).concat(route.request().url());
+    return route.fulfill({ status: 200, contentType: "text/html", body: WIDGET });
+  });
+  if (calendar) {
+    await ctx.route((u) => u.pathname === PAGE, async (route) => {
+      const res = await route.fetch();
+      const html = (await res.text()).replace(/<div class="wl-cal-wait" data-calendar-pending>[^]*?<\/div>/, CAL_IFRAME);
+      assert.ok(html.includes(CAL_IFRAME), "start/welcome/index.html: the calendar's placeholder moved, so the test could not put the embed in");
+      return route.fulfill({ response: res, body: html });
+    });
+  }
   if (video) {
     await ctx.route(/\/start\/welcome\.mjs$/, async (route) => {
       const res = await route.fetch();
@@ -269,5 +297,47 @@ test("keyboard and screen readers: skip link first, a named calendar section, an
   assert.match(words, /^\s*Hey, it's Sam\./, "the transcript's start");
   assert.match(words, /Pick a time in the calendar below this video\./);
   assert.match(words, /Talk soon\. Bye-bye\.\s*$/, "the transcript's end");
+  await ctx.close();
+});
+
+test("the calendar: GoHighLevel's widget loads with the page, under the video, and the page sizes it to the calendar without GoHighLevel's script", async () => {
+  for (const [size, opts] of [["phone", PHONE], ["pc", PC]]) {
+    const { ctx, page, seen, errors } = await open(PAGE, { opts, calendar: true, video: true });
+    const frame = page.locator("#setup-calendar");
+    assert.equal(await page.evaluate(() => document.getElementById("welcome-video").nextElementSibling.id), "setup-call", `${size}: the calendar is not right under the video`);
+    assert.equal(await frame.getAttribute("src"), CAL_SRC, `${size}: the calendar's address`);
+    assert.equal(await frame.getAttribute("title"), "Book your setup call", `${size}: the frame's name`);
+    // Sized to what the calendar reports, then again when it grows
+    await until(async () => (await frame.evaluate((f) => f.getBoundingClientRect().height)) === 1234, `${size}: the frame sized to the calendar (1234 px)`);
+    await until(async () => (await frame.evaluate((f) => f.getBoundingClientRect().height)) === 1310, `${size}: the frame following the calendar (1310 px)`);
+    const cal = page.frames().find((f) => f.url() === CAL_SRC);
+    const hello = (await cal.evaluate(() => window.got)).find((m) => m.startsWith("[iFrameSizer]"));
+    assert.equal(hello, "[iFrameSizer]setup-calendar:8:false:false:32:true:true:null:offset:null:null:0", `${size}: the opening message GoHighLevel's widget expects`);
+    // None of GoHighLevel's page script: no form_embed.js, nothing of theirs in the page's storage, the address untouched
+    assert.ok(seen.requests.every((u) => !/msgsndr\.com|form_embed/.test(u)), `${size}: GoHighLevel's form_embed.js loaded`);
+    assert.deepEqual(await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]), [[], []], `${size}: something was stored`);
+    assert.equal(new URL(page.url()).search, "", `${size}: the address changed`);
+    // The calendar does not wait for the video, nor the video for the calendar: both are there
+    await page.locator("#welcome-video iframe.vsl-player").waitFor({ state: "attached" });
+    assert.deepEqual(seen.calendar, [CAL_SRC], `${size}: the calendar loaded more than once, or with something added to its address`);
+    assert.deepEqual(errors, [], `${size}: console errors`);
+    await ctx.close();
+  }
+});
+
+test("the calendar's size messages count only from the calendar itself", async () => {
+  const { ctx, page } = await open(PAGE, { opts: PC, calendar: true });
+  const frame = page.locator("#setup-calendar");
+  await until(async () => (await frame.evaluate((f) => f.getBoundingClientRect().height)) === 1310, "the calendar's own size");
+  // The page itself (or any other window) claiming a size for the calendar is ignored
+  await page.evaluate(() => window.postMessage("[iFrameSizer]setup-calendar:300:600:resize", "*"));
+  await page.waitForTimeout(300);
+  assert.equal(await frame.evaluate((f) => f.getBoundingClientRect().height), 1310);
+  await ctx.close();
+});
+
+test("until the calendar is in, its place is held and names no other way to book", { todo: "waiting for the owner's GoHighLevel setup-call calendar" }, async () => {
+  const { ctx, page } = await open();
+  assert.equal(await page.locator("#setup-calendar").count(), 1, "the GoHighLevel calendar is not in the page yet");
   await ctx.close();
 });

@@ -1,12 +1,15 @@
 // /start/welcome: where Stripe sends the buyer after paying (success_url, with the session id). The page itself is
 // static and works opened directly: "You're in.", Sam's welcome video, and the setup-call calendar right under it, the
-// page's only action. It shows nothing about the buyer. This script does two things:
+// page's only action. It shows nothing about the buyer. This script does three things:
 //   1. The payment: it asks /api/checkout whether this checkout's payment went through or is still clearing (that is
 //      all the answer holds), changes the line under the heading while it clears, and takes the session id out of the
 //      address, so nothing in the address can be bookmarked, shared or passed on.
-//   2. The video: once its playback ID is set below, it brings in the VSL's player script (/assets/vsl.js), which loads
-//      Mux's player when the video is on screen, muted with "Tap for sound", Mux Data and its cookies off. The calendar
-//      is in the page's HTML and loads with it, so it never waits for any of this.
+//   2. The calendar: GoHighLevel's booking widget is an iframe in the page's HTML (it loads with the page and never
+//      waits for this script). This sizes the frame to the calendar, as GoHighLevel's own form_embed.js would, without
+//      running that script in the page: the widget speaks iframe-resizer, so it is sent the same opening message and
+//      answers with its height each time it changes (picking a day, the form, the confirmation).
+//   3. The video: once its playback ID is set below, it brings in the VSL's player script (/assets/vsl.js), which loads
+//      Mux's player when the video is on screen, muted with "Tap for sound", Mux Data and its cookies off.
 
 // Sam's welcome video on Mux ("Rempo - welcome video (thank-you page).mp4", 0:54): the playback ID from the VSL's Mux
 // account, once the owner has uploaded it. Empty: the page shows the poster and no player.
@@ -41,7 +44,33 @@ async function payment() {
   if (data.paid) { try { sessionStorage.removeItem("st-form"); } catch { /* storage blocked */ } }
 }
 
-/* ---------- 2. The video ---------- */
+/* ---------- 2. The calendar ---------- */
+const SIZER = "[iFrameSizer]";
+function calendar() {
+  const frame = document.getElementById("setup-calendar");
+  if (!frame) return;
+  let origin;
+  try { origin = new URL(frame.src).origin; } catch { return; }
+  // The opening message GoHighLevel's form_embed.js sends (iframe-resizer: the frame's id, body margin 8, height only,
+  // no log, a 32 ms check, the page may resize it, auto-resize on, height by offset): the widget then reports its height
+  const hello = `${SIZER}${frame.id}:8:false:false:32:true:true:null:offset:null:null:0`;
+  let heard = false, tries = 0;
+  const greet = () => { try { frame.contentWindow.postMessage(hello, origin); } catch { /* not there yet */ } };
+  addEventListener("message", (e) => {
+    if (e.origin !== origin || e.source !== frame.contentWindow || typeof e.data !== "string" || !e.data.startsWith(SIZER)) return;
+    const [id, height] = e.data.slice(SIZER.length).split(":");
+    const h = Number(height);
+    if (id !== frame.id || !Number.isFinite(h) || h < 200 || h > 5000) return;
+    heard = true;
+    frame.style.height = `${Math.ceil(h)}px`;
+  });
+  frame.addEventListener("load", greet);
+  // The frame may have loaded before this script ran: greet until the calendar answers (it ignores repeats)
+  greet();
+  const again = setInterval(() => { if (heard || ++tries > 40) clearInterval(again); else greet(); }, 500);
+}
+
+/* ---------- 3. The video ---------- */
 function video() {
   const frame = document.getElementById("welcome-video");
   if (!frame || !/^[A-Za-z0-9]{10,}$/.test(VIDEO_PLAYBACK_ID)) return;
@@ -54,5 +83,6 @@ function video() {
   document.body.append(Object.assign(document.createElement("script"), { src: "/assets/vsl.js", async: true }));
 }
 
+calendar();
 video();
 payment();

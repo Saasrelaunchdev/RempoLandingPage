@@ -59,14 +59,21 @@
       <button type="button" class="vsl-sound" hidden><span><i><svg class="ic" aria-hidden="true"><use href="#i-volume-x"/></svg></i>Tap for sound</span></button>
     </div>
 
-    <!-- The setup-call calendar, the page's only action: right under the video with nothing between them (the video's
-         last frame says "Pick a time below" and points down at it). It loads with the page and never waits for the video.
-         Until the GoHighLevel embed is in, the box says how to book instead. -->
+    <!-- The setup-call calendar, the page's only action: GoHighLevel's booking widget, right under the video with nothing
+         between them (the video's last frame says "Pick a time below" and points down at it). The iframe is in the HTML,
+         so it loads with the page and never waits for the video. Only the iframe from GoHighLevel's embed code goes here:
+           <iframe class="wl-cal-frame" id="setup-calendar" src="https://api.leadconnectorhq.com/widget/booking/CALENDAR_ID" title="Book your setup call"></iframe>
+         not its form_embed.js script, which would run GoHighLevel's code inside this page (it stores a contact fingerprint
+         and the visit's details in rempo.io's storage and can rewrite the address). /start/welcome.mjs sizes the frame to
+         the calendar instead, through the same resize messages (iframe-resizer). No buyer details go in the address.
+         Until the calendar is in, a calendar-shaped placeholder holds its place. -->
     <section class="wl-cal" id="setup-call" aria-labelledby="cal-h">
       <h2 class="sr-only" id="cal-h">Pick a time for your setup call</h2>
-      <div class="wl-cal-box wl-cal-wait" data-calendar-pending>
-        <svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>
-        <p>To book your setup call, email <a href="mailto:support@rempo.io">support@rempo.io</a>.</p>
+      <div class="wl-cal-box">
+        <div class="wl-cal-wait" data-calendar-pending>
+          <svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>
+          <p>The booking calendar appears here.</p>
+        </div>
       </div>
     </section>
 
