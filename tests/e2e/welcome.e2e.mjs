@@ -73,7 +73,7 @@ const PC = { viewport: { width: 1440, height: 900 } };
 
 // Opens the page. session: what /api/checkout answers about the session (an object, a status number, or "abort");
 // video: true sets a test playback ID; consent: "denied" | "granted" | "gpc"; mux: "hang" never answers the player.
-async function open(path = PAGE, { opts = PC, session, video = false, consent, mux, before: prep } = {}) {
+async function open(path = PAGE, { opts = PC, session, video = false, consent, mux, setup, before: prep } = {}) {
   const ctx = await browser.newContext(opts);
   const seen = { mux: [], trackers: [], api: [], requests: [] };
   ctx.on("request", (r) => { const u = r.url(); seen.requests.push(u); if (TRACKERS.test(new URL(u).hostname)) seen.trackers.push(u); });
@@ -83,6 +83,9 @@ async function open(path = PAGE, { opts = PC, session, video = false, consent, m
     if (u.hostname === "player.mux.com") return mux === "hang" ? undefined : route.fulfill({ status: 200, contentType: "text/html", body: PLAYER });
     return route.fulfill({ status: 404, body: "" });
   });
+  // /api/setup-call: answered by the test when it gives setup(route); otherwise the real function, which with no
+  // GoHighLevel connection here says ready: false, so the page shows GoHighLevel's booking page
+  if (setup) await ctx.route(/\/api\/setup-call(\?|$)/, setup);
   await ctx.route(/\/api\/checkout(\?|$)/, (route) => {
     seen.api.push(route.request().url());
     if (session === "abort") return route.abort();
@@ -173,7 +176,7 @@ test("after paying: the session id leaves the address, the page shows nothing ab
   const old = { paid: true, processing: false, expired: false, test: true, support: "support@rempo.io", firstName: "Tom", email: "tom@maplestreet.com",
     business: "Maple Street Plumbing", onboardingUrl: "https://link.example.com/onboarding?first_name=Tom", emailed: true };
   for (const [size, opts] of [["phone", PHONE], ["pc", PC]]) {
-    const prep = (page) => page.addInitScript(() => sessionStorage.setItem("st-form", JSON.stringify({ firstName: "Tom" })));
+    const prep = (page) => page.addInitScript(() => { if (window === window.top) sessionStorage.setItem("st-form", JSON.stringify({ firstName: "Tom" })); });
     const { ctx, page, seen, errors } = await open(`${PAGE}?session_id=cs_test_e2ePaid0000001&theme=light`, { opts, session: old, before: prep });
     await page.waitForSelector("[data-test]:not([hidden])");
     assert.equal(seen.api.length, 1);
@@ -330,12 +333,13 @@ test("the calendar's size messages count only from the calendar itself", async (
   await ctx.close();
 });
 
-test("the calendar is in the page's HTML, the owner's GoHighLevel calendar, without GoHighLevel's script", async () => {
-  const html = await (await fetch(`${base}${PAGE}`)).text();
-  assert.ok(html.includes(`<iframe class="wl-cal-frame" id="setup-calendar" src="${CAL_SRC}" title="Book your setup call"></iframe>`), "the calendar's iframe");
-  assert.ok(!/form_embed\.js|<script[^>]+remposystem/.test(html.replace(/<!--[^]*?-->/g, "")), "GoHighLevel's script is in the page");
+test("the page holds the time picker; GoHighLevel's booking page is only the fallback, the same calendar, without GoHighLevel's script", async () => {
+  const html = (await (await fetch(`${base}${PAGE}`)).text()).replace(/<!--[^]*?-->/g, "");
+  assert.ok(html.includes('<section class="wl-cal" id="setup-call"') && html.includes('data-book>Book my setup call</button>'), "the picker");
+  assert.ok(!/<iframe|form_embed\.js|<script[^>]+remposystem/.test(html), "a calendar frame or GoHighLevel's script is in the page's HTML");
+  const js = await (await fetch(`${base}/start/welcome.mjs`)).text();
+  assert.ok(js.includes(`export const SETUP_WIDGET = "${CAL_SRC}";`), "the fallback is the owner's calendar");
 });
-
 test("the calendar's form opens filled in with the buyer's checkout details, by message only: never in an address or on the page", async () => {
   const details = { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" };
   const want = { first_name: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", single_line_8nx9: "Maple Street Plumbing" };
@@ -374,5 +378,107 @@ test("the details wait for the calendar, and the calendar for the details: a lat
   const cal = await until(() => page.frames().find((f) => f.url() === CAL_SRC), "the calendar");
   const answer = await until(() => cal.evaluate(() => window.prefill), "the late answer", 10000);
   assert.deepEqual(answer[1], { first_name: "Tom", email: "tom@maplestreet.com" });
+  await ctx.close();
+});
+
+/* ---------- The setup call: pick a time and confirm (owner, 2026-12-17) ---------- */
+const day = (d, hours) => ({ date: d, slots: hours.map((h) => `${d}T${String(h).padStart(2, "0")}:00:00-06:00`) });
+const TIMES = { ready: true, minutes: 30, timezone: "America/Chicago", days: [day("2099-12-18", [8, 9, 10, 14]), day("2099-12-19", [11, 15])] };
+const CT = { ...PHONE, timezoneId: "America/Chicago" };
+// Answers /api/setup-call: the open times, and the bookings (recorded); book(body) -> [status, answer]
+function setupApi(posts, book = (b) => [200, { booked: true, startTime: b.startTime }], times = () => TIMES) {
+  return (route) => {
+    const r = route.request();
+    if (r.method() === "POST") { const b = JSON.parse(r.postData()); posts.push(b); const [status, body] = book(b); return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }); }
+    assert.equal(new URL(r.url()).searchParams.get("timezone"), "America/Chicago", "the visitor's own time zone");
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(times()) });
+  };
+}
+const BOUGHT = { paid: true, processing: false, expired: false, test: false, prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" } };
+
+test("after paying, the buyer picks a day and a time and books it: no form, no GoHighLevel frame, and a reload still shows the booking", async () => {
+  const posts = [];
+  const { ctx, page, seen, errors } = await open(`${PAGE}?session_id=cs_live_e2ePicker000001`, { opts: CT, session: BOUGHT, setup: setupApi(posts) });
+  await page.locator(".wl-times .opt").first().waitFor();
+  assert.match(await page.textContent("#cal-sub"), /^30 minutes\. Times are in Central Standard Time\.$/);
+  assert.deepEqual(await page.locator(".wl-days .opt").allInnerTexts(), ["Fri\nDec 18", "Sat\nDec 19"].map((t) => t));
+  assert.deepEqual(await page.locator(".wl-times .opt").allInnerTexts(), ["8:00 AM", "9:00 AM", "10:00 AM", "2:00 PM"]);
+  assert.ok(await page.locator("[data-go]").isHidden(), "the button before a time is picked");
+  // Another day, then a time: the button with the time in words
+  await page.locator(".wl-days .opt").nth(1).click();
+  assert.deepEqual(await page.locator(".wl-times .opt").allInnerTexts(), ["11:00 AM", "3:00 PM"]);
+  await page.locator(".wl-times .opt").nth(1).click();
+  assert.equal((await page.textContent("[data-chosen]")).trim(), "Saturday, December 19 at 3:00 PM (Central Standard Time)");
+  await page.locator("[data-book]").click();
+  await page.locator("[data-booked]").waitFor();
+  assert.deepEqual(posts, [{ sessionId: "cs_live_e2ePicker000001", startTime: "2099-12-19T15:00:00-06:00" }]);
+  assert.match((await page.locator("[data-booked]").innerText()).replace(/\s+/g, " "), /You're booked\. Saturday, December 19 at 3:00 PM \(Central Standard Time\) Your appointment is confirmed\. Talk soon\./);
+  assert.ok(await page.evaluate(() => document.activeElement.matches("[data-booked]")), "focus moves to the booking, for screen readers");
+  assert.equal(await page.locator("#setup-calendar, iframe[src*=remposystem]").count(), 0, "GoHighLevel's frame loaded");
+  assert.ok(seen.requests.every((u) => !/remposystem|leadconnectorhq/.test(u)), "the page reached GoHighLevel itself");
+  assert.equal(new URL(page.url()).search, "", "the session id stayed in the address");
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /Tom|maplestreet|Maple Street|5125550134/, "the buyer's details are on the page");
+  // A reload in the same tab: the booking, not the picker, and nothing booked again
+  await page.reload();
+  await page.locator("[data-booked]").waitFor();
+  assert.match(await page.textContent("[data-booked-when]"), /Saturday, December 19 at 3:00 PM/);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a time taken meanwhile: the buyer is told, the times refresh on the same day, and another time books", async () => {
+  const posts = [];
+  let first = true;
+  const book = (b) => (first ? ((first = false), [409, { error: "taken" }]) : [200, { booked: true, startTime: b.startTime }]);
+  const times = () => (posts.length ? { ...TIMES, days: [TIMES.days[0], day("2099-12-19", [15])] } : TIMES);
+  const { ctx, page } = await open(`${PAGE}?session_id=cs_live_e2eTaken0000001`, { opts: CT, session: BOUGHT, setup: setupApi(posts, book, times) });
+  await page.locator(".wl-days .opt").nth(1).click();
+  await page.locator(".wl-times .opt").first().click();
+  await page.locator("[data-book]").click();
+  await until(async () => (await page.textContent("[data-book-err]")) === "That time was just taken. Please pick another.", "the message");
+  assert.equal(await page.locator('input[name="wl-day"]:checked').getAttribute("value"), "2099-12-19", "still on the same day");
+  assert.deepEqual(await page.locator(".wl-times .opt").allInnerTexts(), ["3:00 PM"], "the taken time is gone");
+  await page.locator(".wl-times .opt").first().click();
+  await page.locator("[data-book]").click();
+  await page.locator("[data-booked]").waitFor();
+  assert.equal(posts.length, 2);
+  await ctx.close();
+});
+
+test("when the page cannot book (GoHighLevel not reachable), GoHighLevel's booking page takes the box, its form filled in from the purchase", async () => {
+  const posts = [];
+  const { ctx, page } = await open(`${PAGE}?session_id=cs_live_e2eFallback00001`, { opts: CT, session: BOUGHT,
+    setup: setupApi(posts, () => [502, { error: "unavailable", fallback: true }]) });
+  await page.locator(".wl-times .opt").first().click();
+  await page.locator("[data-book]").click();
+  const cal = await until(() => page.frames().find((f) => f.url() === CAL_SRC), "GoHighLevel's booking page");
+  const answer = await until(() => cal.evaluate(() => window.prefill), "the details for its form");
+  assert.deepEqual(answer[1], { first_name: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", single_line_8nx9: "Maple Street Plumbing" });
+  assert.equal(await page.locator("[data-pick]").count(), 0, "the picker stayed beside it");
+  assert.equal(await page.locator("#cal-h").getAttribute("class"), "sr-only", "the section keeps its name for screen readers");
+  await ctx.close();
+  // And when the open times cannot be read at all
+  const later = await open(`${PAGE}?session_id=cs_live_e2eFallback00002`, { opts: CT, session: BOUGHT,
+    setup: (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ready: false, reason: "unavailable" }) }) });
+  await until(() => later.page.frames().find((f) => f.url() === CAL_SRC), "GoHighLevel's booking page");
+  await later.ctx.close();
+});
+
+test("the picker by keyboard: arrows move between days, a time is chosen with Space, Enter books", async () => {
+  const posts = [];
+  const { ctx, page } = await open(`${PAGE}?session_id=cs_live_e2eKeyboard00001`, { opts: { ...PC, timezoneId: "America/Chicago" }, session: BOUGHT, setup: setupApi(posts) });
+  await page.locator(".wl-times .opt").first().waitFor();
+  await page.locator('input[name="wl-day"]:checked').focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.locator('input[name="wl-day"]:checked').getAttribute("value"), "2099-12-19");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement.name), "wl-time");
+  await page.keyboard.press("Space");
+  await page.locator("[data-go]").waitFor();
+  await page.locator("[data-book]").focus();
+  await page.keyboard.press("Enter");
+  await page.locator("[data-booked]").waitFor();
+  assert.deepEqual(posts, [{ sessionId: "cs_live_e2eKeyboard00001", startTime: "2099-12-19T11:00:00-06:00" }]);
   await ctx.close();
 });

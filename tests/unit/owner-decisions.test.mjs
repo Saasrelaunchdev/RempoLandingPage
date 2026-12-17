@@ -309,7 +309,7 @@ test("2026-12-12: the thank-you page books the setup call: \"You're in.\", Sam's
     "start/welcome/index.html: the setup-call calendar is no longer directly under Sam's welcome video");
   has(main, /<img class="vsl-poster" src="\/media\/welcome\/rempo-welcome-poster-1280\.webp"[^>]*fetchpriority="high"/, "start/welcome/index.html: the poster (Sam smiling, no text) is gone");
   for (const w of [640, 800, 960, 1280, 1920]) assert.ok(existsSync(`${ROOT}media/welcome/rempo-welcome-poster-${w}.webp`), `media/welcome/rempo-welcome-poster-${w}.webp is missing`);
-  has(main, /<section class="wl-cal" id="setup-call"[^]*?(?:<iframe [^>]*src="https:\/\/|data-calendar-pending)/, "start/welcome/index.html: the calendar (or, until its embed is in, the way to book) is gone");
+  has(main, /<section class="wl-cal" id="setup-call"[^]*?data-book>Book my setup call<\/button>/, "start/welcome/index.html: the setup call's booking (since 2026-12-17, pick a time and confirm) is gone");
   // Under the calendar: the three facts the owner approved, not the monthly report
   for (const line of ["You approve the wording before any customer hears from us.", "Emails start once your software is connected.",
     "Texts follow once carrier registration clears, usually about a week."]) {
@@ -331,11 +331,14 @@ test("2026-12-12: the thank-you page books the setup call: \"You're in.\", Sam's
   hasNot(read("api/checkout.mjs"), /onboardingUrl/, "api/checkout.mjs gives the thank-you page the onboarding link again");
 });
 
-test("2026-12-17: the setup-call calendar is the owner's GoHighLevel calendar, embedded without form_embed.js, its form filled in by message", () => {
+test("2026-12-17: the setup-call calendar is the owner's GoHighLevel calendar; its booking page (the fallback) without form_embed.js, its form filled in by message", () => {
   const page = read("start/welcome/index.html");
   const markup = page.replace(/<!--[^]*?-->/g, "");
-  has(markup, /<iframe class="wl-cal-frame" id="setup-calendar" src="https:\/\/link\.remposystem\.com\/widget\/booking\/Yo2islxRaK5uA9ip2EiI" title="Book your setup call"><\/iframe>/,
-    "start/welcome/index.html: the owner's setup-call calendar (Launch Call – Onboarding) is gone or changed");
+  // Since the owner's later choice of the same day (pick a time and confirm, its own test below) GoHighLevel's booking
+  // page is the fallback, put in by the script, no longer in the page's HTML
+  has(read("start/welcome.mjs"), /export const SETUP_WIDGET = "https:\/\/link\.remposystem\.com\/widget\/booking\/Yo2islxRaK5uA9ip2EiI";/,
+    "start/welcome.mjs: the owner's setup-call calendar (Launch Call – Onboarding) is gone or changed");
+  has(read("api/_lib/checkout/config.mjs"), /calendarId: "Yo2islxRaK5uA9ip2EiI",/, "api/_lib/checkout/config.mjs: the setup call's calendar changed");
   hasNot(markup, /form_embed\.js|<script[^>]+(remposystem|msgsndr|leadconnectorhq)/, "start/welcome/index.html loads GoHighLevel's script into the page");
   hasNot(markup, /data-calendar-pending|support@rempo\.io<\/a>\.<\/p>\s*<\/div>\s*<\/section>/, "start/welcome/index.html: a stand-in or an email takes the calendar's place again");
   const js = read("start/welcome.mjs");
@@ -348,4 +351,21 @@ test("2026-12-17: the setup-call calendar is the owner's GoHighLevel calendar, e
   hasNot(js, /\.src = |searchParams\.set\(/, "start/welcome.mjs changes an address (the calendar's or the page's) with the buyer's details");
   const api = read("api/checkout.mjs");
   has(api, /const prefill = s\.status === "complete" \? \{/, "api/checkout.mjs gives the details for checkouts the buyer did not finish");
+});
+
+test("2026-12-17: the setup call is booked on the page by picking a time and confirming, with no form to fill in again", () => {
+  const markup = read("start/welcome/index.html").replace(/<!--[^]*?-->/g, "");
+  has(markup, /<section class="wl-cal" id="setup-call"[^]*?<h2 id="cal-h">Pick a time for your setup call<\/h2>[^]*?data-days[^]*?data-times[^]*?<button class="btn btn-primary wl-book" type="button" data-book>Book my setup call<\/button>/,
+    "start/welcome/index.html: the time picker (a day, a time, Book my setup call) is gone");
+  hasNot(markup, /<iframe|<form|<input/, "start/welcome/index.html: a form or a frame is back in the setup call's place");
+  const js = read("start/welcome.mjs");
+  has(js, /fetch\("\/api\/setup-call", \{ method: "POST"/, "start/welcome.mjs no longer books the chosen time itself");
+  has(js, /body: JSON\.stringify\(\{ sessionId: SESSION, startTime: picked\.value \}\)/, "start/welcome.mjs sends more than the checkout and the time");
+  const fns = Object.keys(JSON.parse(read("vercel.json")).functions || {});
+  assert.ok(fns.includes("api/setup-call.mjs"), "vercel.json: the function api/setup-call.mjs is gone");
+  const api = read("api/setup-call.mjs");
+  has(api, /const already = await bookedCall\(ghl, contact\.id\);\s*if \(already\)/, "api/setup-call.mjs books a second call for the same buyer");
+  has(api, /if \(s\.status !== "complete"\) return send\(res, 403/, "api/setup-call.mjs books for a checkout that was not finished");
+  has(api, /if \(m\.source !== SOURCE\)/, "api/setup-call.mjs books for other sales on the Stripe account");
+  hasNot(api, /send\(res, 200, \{[^}]*(email|phone|firstName|business|contact)/, "api/setup-call.mjs answers with the buyer's details");
 });

@@ -96,9 +96,34 @@ fieldset.st-card > .st-legend{float:left}
 .vsl-sound .ic{width:18px;height:18px;stroke-width:2}
 .vsl-sound:focus-visible span{outline:2px solid var(--c-focus);outline-offset:3px}
 
-/* The calendar: GoHighLevel's booking widget in a white card (the widget draws on white in both themes) */
+/* The setup call: the open times in a card, a day, a time, then "Book my setup call" (owner, 2026-12-17). The day and
+   time choices are the checkout's option chips (.opt, above). Phone first: the days scroll sideways in one row, the
+   times fill the card's width. */
 .wl-cal{margin-top:14px}
-.wl-cal-box{border-radius:var(--r-card);overflow:hidden;background:#fff;border:1px solid var(--c-line);box-shadow:var(--shadow-soft)}
+.wl-cal-box{border-radius:var(--r-card);overflow:hidden;background:var(--c-surface);border:1px solid var(--c-line);box-shadow:var(--shadow-soft)}
+.wl-pick,.wl-booked{display:grid;gap:16px;padding:22px 24px 24px;align-content:start}
+.wl-pick{min-height:420px}
+.wl-pick-head{display:grid;gap:4px}
+.wl-pick-head h2,.wl-booked h2{font:700 21px/1.2 var(--f-display);font-stretch:var(--f-stretch-sm,100%);color:var(--c-heading)}
+.wl-pick-sub,.wl-pick-wait{color:var(--c-text-2);font-size:15px}
+.wl-days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:thin}
+.wl-days .opt{flex:none;scroll-snap-align:start}
+.wl-days .opt span{flex-direction:column;justify-content:center;gap:2px;min-width:76px;min-height:60px;padding:0 12px}
+.wl-days small,.wl-times small{font:500 13px/1.2 var(--f-text);color:var(--c-text-2)}
+.wl-days b,.wl-times b{font-weight:600}
+.wl-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+.wl-times .opt span{width:100%;justify-content:center}
+.wl-go{display:grid;gap:12px;padding-top:16px;border-top:1px solid var(--c-line)}
+.wl-chosen{font-weight:600;color:var(--c-heading)}
+.wl-book{width:100%}
+.wl-book[aria-busy="true"]{opacity:.75;pointer-events:none}
+.wl-booked{justify-items:start}
+.wl-booked:focus{outline:none}
+.wl-booked-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--c-accent) 14%,transparent);color:var(--c-accent-text)}
+.wl-booked-ic .ic{width:24px;height:24px;stroke-width:2.4}
+.wl-booked-when{font:600 18px/1.35 var(--f-text);color:var(--c-heading)}
+/* Only when the page cannot book itself: GoHighLevel's booking page in the card (it draws on white in both themes) */
+.wl-cal-box.wl-widget{background:#fff}
 /* The frame's height: reserved close to the calendar's own, so the page barely moves when the calendar reports its real
    height (welcome.mjs sets it then). Without that report it stays this tall and scrolls inside. */
 .wl-cal-box{--cal-h:843px}   /* the real calendar's first step on a PC (it reports 843 px) */
@@ -133,6 +158,7 @@ fieldset.st-card > .st-legend{float:left}
 
 @media (min-width:600px){
   .st-main{padding:48px 0 96px}
+  .wl-book{width:auto;justify-self:start}
   .wl-main{padding-top:36px}
   .st-card{padding:30px}
   .form .row{grid-template-columns:1fr 1fr}
@@ -155,5 +181,8 @@ fieldset.st-card > .st-legend{float:left}
   .vsl-sound{padding:10px}
   .vsl-sound span{gap:8px;min-height:44px;box-sizing:border-box;padding:6px 14px 6px 6px;font-size:14.5px}
   .wl-card{padding:18px}
+  .wl-pick,.wl-booked{padding:18px}
+  .wl-times{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wl-times .opt span{padding:0 6px;font-size:15px}
   .hdr .st-test{padding:3px 9px;font-size:12px}
 }

@@ -12,8 +12,6 @@
 <script>(function(){var d=document.documentElement,t=null;d.classList.replace("no-js","js");try{t=new URLSearchParams(location.search).get("theme")||localStorage.getItem("lp-theme")}catch(e){}if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t})();</script>
 <link rel="preload" href="/assets/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-<!-- The setup-call calendar's host: its frame starts loading with the page -->
-<link rel="preconnect" href="https://link.remposystem.com">
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/start/start.css">
 </head>
@@ -60,18 +58,34 @@
       <button type="button" class="vsl-sound" hidden><span><i><svg class="ic" aria-hidden="true"><use href="#i-volume-x"/></svg></i>Tap for sound</span></button>
     </div>
 
-    <!-- The setup-call calendar, the page's only action: GoHighLevel's booking widget for "Launch Call – Onboarding" (30
-         minutes, the "Rempo" sub-account, on the branded domain link.remposystem.com), right under the video with nothing
-         between them (the video's last frame says "Pick a time below" and points down at it). The iframe is in the HTML,
-         so it loads with the page and never waits for the video. Only the iframe from GoHighLevel's embed code is here,
-         not its form_embed.js script, which would run GoHighLevel's code inside this page (it stores a contact
-         fingerprint and the visit's details in rempo.io's storage and can rewrite the address, before any cookie choice).
-         /start/welcome.mjs sizes the frame to the calendar instead, through the widget's own resize messages
-         (iframe-resizer). No buyer details go in the calendar's address. -->
+    <!-- The setup call, the page's only action: right under the video with nothing between them (the video's last frame
+         says "Pick a time below" and points down at it). The buyer picks a time and books it, nothing to fill in again
+         (owner, 2026-12-17): /start/welcome.mjs shows the open times of the founder's GoHighLevel calendar "Launch Call –
+         Onboarding" (/api/setup-call) and books the chosen one for the buyer, with what they gave at checkout. It starts
+         at once and never waits for the video. Only when it cannot book (the page opened without a purchase in this tab,
+         or GoHighLevel not reachable) does GoHighLevel's own booking page take this box, without its form_embed.js. -->
     <section class="wl-cal" id="setup-call" aria-labelledby="cal-h">
-      <h2 class="sr-only" id="cal-h">Pick a time for your setup call</h2>
       <div class="wl-cal-box">
-        <iframe class="wl-cal-frame" id="setup-calendar" src="https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI" title="Book your setup call"></iframe>
+        <div class="wl-pick" data-pick>
+          <header class="wl-pick-head">
+            <h2 id="cal-h">Pick a time for your setup call</h2>
+            <p class="wl-pick-sub" id="cal-sub">30 minutes. Times are in your time zone.</p>
+          </header>
+          <p class="wl-pick-wait" data-pick-wait role="status">Loading the open times...</p>
+          <div class="opts" role="radiogroup" aria-label="Day" data-days hidden><div class="wl-days"></div></div>
+          <div class="opts" role="radiogroup" aria-label="Time" data-times hidden><div class="wl-times"></div></div>
+          <div class="wl-go" data-go hidden>
+            <p class="wl-chosen" data-chosen aria-live="polite"></p>
+            <button class="btn btn-primary wl-book" type="button" data-book>Book my setup call</button>
+            <p class="err" role="alert" data-book-err></p>
+          </div>
+        </div>
+        <div class="wl-booked" data-booked tabindex="-1" hidden>
+          <span class="wl-booked-ic" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></span>
+          <h2>You're booked.</h2>
+          <p class="wl-booked-when" data-booked-when></p>
+          <p>Your appointment is confirmed. Talk soon.</p>
+        </div>
       </div>
     </section>
 

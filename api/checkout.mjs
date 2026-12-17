@@ -23,6 +23,7 @@ import { stripeConfig, stripe, stripeError, loadCatalog, publicPlan, sessionPara
 import { ghlConfig, ghlPing, ghlNotConnected, e164 } from "./_lib/checkout/ghl.mjs";
 import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_lib/checkout/store.mjs";
 import { onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
+import { openTimes, setupCalendarId } from "./_lib/checkout/setup-call.mjs";
 import { routeFor } from "../assets/checkout-shared.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
@@ -259,10 +260,26 @@ async function health(req, res) {
   if (!mail.ok) onboardingEmail[mail.on ? "fix" : "note"] = onboardingEmailNotReady(mail);
   else onboardingEmail.check = "The sender's domain must be verified in Resend (Domains): a test purchase shows whether the email arrives";
 
+  // The setup call booked on the thank-you page (/api/setup-call): the token must reach the calendar. Without it the page
+  // still works, with GoHighLevel's booking page and its form in the calendar's place.
+  const setupCall = { ok: false, calendarId: setupCalendarId() };
+  if (!ghl.ok) setupCall.fix = ghlNotConnected(ghl);
+  else {
+    try {
+      const days = await openTimes(ghl, { timezone: "America/Chicago" });
+      setupCall.ok = true;
+      setupCall.daysWithOpenTimes = days.length;
+      if (!days.length) setupCall.note = "No open times in the next 30 days: set the calendar's availability in GoHighLevel";
+    } catch (e) {
+      setupCall.fix = e && (e.status === 401 || e.status === 403)
+        ? "Give the GHL_TOKEN private integration calendar access (View Calendars, View Calendar Events, Edit Calendar Events), then redeploy"
+        : `GoHighLevel did not give the calendar's open times (${String(e && e.message).slice(0, 160)})`;
+    }
+  }
   const notices = { email: Boolean(n.email), slack: Boolean(n.slack) };
   const leadsOut = { ok: leads.ok, ...(leads.ok ? {} : { fix: notConnected(leads) }) };
   const placeholders = [SETTINGS.guarantee ? null : "guarantee: no guarantee line yet (api/_lib/checkout/config.mjs)"].filter(Boolean);
   const ready = Boolean(stripeOut.ok && stripeOut.webhookSecret && stripeOut.plansOnSale && stripeOut.plansOnSale.length && purchases.ok && gohighlevel.ok && onboarding.ok
     && (onboardingEmail.ok || !onboardingEmail.on));
-  send(res, 200, { ready, open, stripe: stripeOut, purchases, gohighlevel, onboarding, onboardingEmail, leads: leadsOut, notices, placeholders, deployment: deployment(), vars });
+  send(res, 200, { ready, open, stripe: stripeOut, purchases, gohighlevel, setupCall, onboarding, onboardingEmail, leads: leadsOut, notices, placeholders, deployment: deployment(), vars });
 }

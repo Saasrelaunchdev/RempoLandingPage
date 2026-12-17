@@ -57,7 +57,7 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Done For You: monthly, yearly and setup prices; the tune-up add-on | Stripe prices with the lookup keys `rempo_dfy_monthly`, `rempo_dfy_annual`, `rempo_dfy_setup`, `rempo_gbp_tuneup` |
 | Engine software prices (only if sold online) | Stripe prices: `rempo_engine_*`. The 7-Day Jumpstart is not sold online (owner, 2026-12-12): create no `rempo_jumpstart` price, so its buyers go to the call. The thank-you page is made for the monthly plans' setup call |
 | Sam's welcome video: the Mux playback ID | `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` (until then the thank-you page shows the poster and no player) |
-| The setup-call calendar | Done (2026-12-17): "Launch Call – Onboarding", 30 minutes, in `start/welcome/index.html`. Still on the owner's side in GoHighLevel: the consent texts' template blanks ([BUSINESS NAME], [USE_CASE_FROM_CAMPAIGN_DESCRIPTION]) and the form's Privacy Policy and Terms links, which point to example.com |
+| The setup-call calendar | Done (2026-12-17): "Launch Call – Onboarding", 30 minutes, booked on the page by picking a time (`api/setup-call.mjs`). Needs calendar access on `GHL_TOKEN` (below). Still on the owner's side in GoHighLevel, for the fallback booking page: the consent texts' template blanks and the form's Privacy Policy and Terms links, which point to example.com |
 | Guarantee | `SETTINGS.guarantee` in `api/_lib/checkout/config.mjs` (none is shown until it is set) |
 | Sales tax | If yes: Stripe Tax set up in Stripe, then `STRIPE_AUTOMATIC_TAX=true` in Vercel |
 | Legal business name, mailing address | `legal-src/settings.mjs` (`legalName`, `address`) and `meta/content/site.mjs` (`company`, `postalAddress`), then both builds |
@@ -65,7 +65,7 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Attorney review, Stripe account ready | Go-live gates: checkout opens only after both |
 | Onboarding link | `ONBOARDING_URL` in Vercel |
 | Sub-account ID | `GHL_LOCATION_ID` in Vercel |
-| Private integration token | `GHL_TOKEN` in Vercel (Sensitive). Never in the spreadsheet or the repository |
+| Private integration token | `GHL_TOKEN` in Vercel (Sensitive), with access to view and edit contacts and, for the setup call, View Calendars, View Calendar Events and Edit Calendar Events. Never in the spreadsheet or the repository |
 | Resend: the sending domain verified | Go-live gate: the onboarding email reaches buyers only from a verified domain (the one `LEAD_NOTIFY_FROM` uses) |
 | Follow-ups in GoHighLevel on `rempo-paid` (optional) | A workflow of the founder's (a reminder if setup is not started, the call). Not needed for the onboarding email, which the site sends. If the workflow sends its own welcome email, set `ONBOARDING_EMAIL=off` so buyers get one |
 | Unfinished checkout reminder (optional) | `GHL_CUSTOM_FIELDS` in Vercel: `{"recovery_url":"<field id>"}` |
@@ -111,7 +111,8 @@ secret.
 
 1. **The sub-account that receives buyers** (Rempo's own). Its id is `GHL_LOCATION_ID`.
 2. **A Private Integration** in that sub-account (Settings > Private Integrations), with access to view and edit
-   contacts. Its token (`pit-...`) is `GHL_TOKEN`.
+   contacts, and View Calendars, View Calendar Events and Edit Calendar Events (the setup call booked on the thank-you
+   page). Its token (`pit-...`) is `GHL_TOKEN`.
 3. **The onboarding link** (`ONBOARDING_URL`): the GoHighLevel form or booking page where setup starts. The site
    fills in the buyer's first name, email, phone and business (`first_name`, `email`, `phone`, `company_name`) and
    emails it to the buyer. **No workflow is needed for that email.** Since 2026-12-12 the thank-you page books the setup
@@ -199,29 +200,34 @@ GoHighLevel setup-call calendar directly under it with nothing between them (the
 below" and points down at it), then what to have ready, three facts on what happens after the call, the questions
 address, "Read the transcript", and the footer with the legal links and Cookie settings.
 
-- **The buyer's details.** The page shows no name or email, and takes the session id out of the address. For a
-  finished checkout, `/api/checkout?session_id=` also gives the four details the calendar's form asks for (first name,
-  email, phone, business name), which the page hands to the calendar by message, to its origin only, so its form opens
-  filled in (owner, 2026-12-17). Nothing else about the buyer. Opened directly, the page works the same and the form
-  starts empty.
+- **The buyer's details.** The page shows no name or email, and takes the session id out of the address (it keeps it
+  for the tab only, so a reload still books). For a finished checkout, `/api/checkout?session_id=` also gives the four
+  details GoHighLevel's form asks for (first name, email, phone, business name), used only by the fallback below.
 - **The video** is the VSL's player (`/assets/vsl.js`, the Meta ads page's configuration): the poster from
   `media/welcome/` (made by `node tools/welcome-poster.mjs "<the poster .jpg>"`) is the page's largest paint; the
   player comes in over it once `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` is set, muted with "Tap for sound", inline
   on phones, Mux Data and its cookies off, no chapters, no caption track (the captions are in the picture). Name the
   asset "Welcome to Rempo: your next step" in Mux: the player shows the asset's name whenever its controls are visible.
-- **The calendar** is the owner's GoHighLevel "Launch Call – Onboarding" (30 minutes, the "Rempo" sub-account), the
-  booking widget on the branded domain: `<iframe class="wl-cal-frame" id="setup-calendar"
-  src="https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI" title="Book your setup call">`, written into the
-  page's HTML, so it loads with the page and never waits for the video. Buyers book in it on the page; it shows its own
-  thank-you message, no redirect. GoHighLevel's `form_embed.js` is left out: in our page it would store a contact
-  fingerprint and the visit's details in rempo.io's storage, pass the page's address to GoHighLevel and could rewrite
-  it, all before any cookie choice. Its jobs are done by `start/welcome.mjs` with the widget's own messages: the frame
-  is sized through iframe-resizer (the same opening message), and the widget's request for the page's details
-  (`fetch-query-params`) is answered with the buyer's. The form's fields are filled by their query keys (`FORM_KEYS`):
-  Business Name is a custom field (`single_line_8nx9`), so if it is ever replaced in GoHighLevel, its new key goes there.
-  The calendar runs before any cookie choice, so it must load no advertising or analytics tool: the owner confirmed it
-  has no pixel and no custom code. Inside its frame GoHighLevel keeps its own security cookie (Cloudflare's `__cf_bm`),
-  an id of its own (`ghl_analytics_user_id`, in the frame's storage) and Cloudflare's bot check on the form.
+- **The setup call: pick a time, confirm** (owner, 2026-12-17). The page shows the open times of the owner's GoHighLevel
+  calendar "Launch Call – Onboarding" (30 minutes, the "Rempo" sub-account, `SETTINGS.setupCall` in
+  `api/_lib/checkout/config.mjs`) in the visitor's time zone, from `GET /api/setup-call`. The buyer picks a day and a
+  time and taps "Book my setup call": `POST /api/setup-call` books it for their GoHighLevel contact (the one the webhook
+  hands off, matched by email or phone, made at once if the webhook has not run yet), confirmed, with the calendar's own
+  notifications. Nothing to fill in again: checkout already has the details and the text consent. One call per buyer
+  (a second tap or a reload gets the call already booked), only for this site's finished checkouts (paid, or a bank
+  payment clearing), and the answers hold the time, nothing about the buyer. A test-mode purchase books a real
+  appointment, titled "[TEST] Launch call: ...". `GHL_TOKEN` needs calendar access (View Calendars, View Calendar
+  Events, Edit Calendar Events); `/api/checkout?health=1` says whether it has it, under `setupCall`.
+- **The fallback: GoHighLevel's booking page.** When the page cannot book (no purchase in the tab, GoHighLevel not
+  reachable or refusing, or no open times in the next 30 days), the same calendar's booking page takes the box:
+  `https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI` (`SETUP_WIDGET` in `start/welcome.mjs`), without
+  GoHighLevel's `form_embed.js` (in our page it would store a contact fingerprint and the visit's details in rempo.io's
+  storage and could rewrite the address, before any cookie choice). `start/welcome.mjs` does its jobs with the widget's
+  own messages: it sizes the frame through iframe-resizer, and answers the widget's request for the page's details
+  (`fetch-query-params`) with the buyer's, so its form opens filled in. The form's fields are filled by their query keys
+  (`FORM_KEYS`); Business Name is a custom field (`single_line_8nx9`). The calendar has no pixel and no custom code (the
+  owner checked). Inside its frame GoHighLevel keeps its own security cookie (Cloudflare's `__cf_bm`), an id of its own
+  (`ghl_analytics_user_id`) and Cloudflare's bot check on the form.
 - **No tracking here.** The page loads no pixel and no analytics in any consent state. The checkout reports no
   purchase to Meta (see "On purpose, not built here"), so nothing is counted twice; a booking event needs its own
   decision first.

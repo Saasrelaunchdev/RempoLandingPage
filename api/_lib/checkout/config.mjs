@@ -67,7 +67,18 @@ export const SETTINGS = {
   supportEmail: "support@rempo.io", // the same mailbox as legal-src/settings.mjs (emails.support)
   // The buyer's details added to the onboarding link in the onboarding email, so the GoHighLevel form opens filled in:
   // query parameter -> detail. GoHighLevel's standard contact fields; checked against the form once its link is in.
-  onboardingPrefill: { first_name: "firstName", email: "email", phone: "phone", company_name: "business" }
+  onboardingPrefill: { first_name: "firstName", email: "email", phone: "phone", company_name: "business" },
+  // The setup call, booked on the thank-you page (owner, 2026-12-17): the founder's GoHighLevel calendar "Launch Call –
+  // Onboarding" in the "Rempo" sub-account. The page shows its open times and books the chosen one for the buyer's
+  // contact (api/setup-call.mjs). widget: the same calendar's booking page on the branded domain, which the page shows
+  // instead only when it cannot book itself (opened without a purchase, or GoHighLevel not reachable with GHL_TOKEN).
+  // GHL_SETUP_CALENDAR_ID in Vercel overrides the id.
+  setupCall: {
+    calendarId: "Yo2islxRaK5uA9ip2EiI",
+    widget: "https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI",
+    minutes: 30,
+    daysAhead: 30          // how far ahead the page asks for open times (GoHighLevel answers at most 31 days at a time)
+  }
 };
 
 // Every lookup key the catalog reads from Stripe
