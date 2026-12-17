@@ -3,8 +3,11 @@
 //   GET                     the plans on sale and their prices, read from Stripe by lookup key: what /start shows.
 //                           A plan whose prices are not in Stripe is not on sale; its buyers are sent to the call.
 //   GET ?session_id=cs_...  what the thank-you page (/start/welcome) needs: whether the payment went through or is still
-//                           clearing, and whether it was a test. Nothing about the buyer: the page shows none of it, and
-//                           anyone holding the address could read it (the onboarding link goes by email, from the webhook)
+//                           clearing, whether it was a test, and, for a completed checkout, the four details the setup-call
+//                           calendar's form asks for (first name, email, phone, business), which the page hands to the
+//                           calendar so the buyer only checks them (owner, 2026-12-17). The page shows none of them itself
+//                           and puts none in an address. Nothing else about the buyer, and no onboarding link (it goes by
+//                           email, from the webhook)
 //   GET ?health=1           what this deployment sees and what to fix: names and true or false, never a value
 //   POST                    the buyer's answers and details from /start: stored as the lead "checkout-start" (best
 //                           effort), then a Stripe Checkout Session is opened. Answers { url } for the browser to go to.
@@ -17,7 +20,7 @@ import { normalize, EMAIL, HONEYPOT } from "./_lib/lead-fields.mjs";
 import { notifyConfig } from "./_lib/lead-notify.mjs";
 import { SETTINGS, SOURCE, checkoutOpenFlag } from "./_lib/checkout/config.mjs";
 import { stripeConfig, stripe, stripeError, loadCatalog, publicPlan, sessionParams } from "./_lib/checkout/stripe.mjs";
-import { ghlConfig, ghlPing, ghlNotConnected } from "./_lib/checkout/ghl.mjs";
+import { ghlConfig, ghlPing, ghlNotConnected, e164 } from "./_lib/checkout/ghl.mjs";
 import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_lib/checkout/store.mjs";
 import { onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
 import { routeFor } from "../assets/checkout-shared.mjs";
@@ -76,7 +79,7 @@ async function catalog(res) {
   }
 }
 
-/* ---------- GET ?session_id=: the thank-you page. The payment's state and test mode, nothing about the buyer ---------- */
+/* ---------- GET ?session_id=: the thank-you page. The payment's state, test mode, and the calendar form's details ---------- */
 async function summary(res, sessionId) {
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return send(res, 400, { error: "invalid session" });
   const cfg = stripeConfig();
@@ -94,11 +97,19 @@ async function summary(res, sessionId) {
   const s = r.data, m = s.metadata || {};
   if (m.source !== SOURCE) return send(res, 404, { error: "not found", support: SETTINGS.supportEmail });
   const paid = s.status === "complete" && (s.payment_status === "paid" || s.payment_status === "no_payment_required");
+  // Only for a checkout the buyer finished: what they typed on /start (Stripe has the email), for the calendar's form
+  const prefill = s.status === "complete" ? {
+    firstName: str(m.first_name, 100),
+    email: str((s.customer_details && s.customer_details.email) || s.customer_email || "", 254),
+    phone: e164(m.phone) || "",
+    business: str(m.business, 200)
+  } : null;
   return send(res, 200, {
     paid,
     processing: s.status === "complete" && !paid,
     expired: s.status === "expired",
     test: !s.livemode,
+    ...(prefill ? { prefill } : {}),
     support: SETTINGS.supportEmail
   });
 }

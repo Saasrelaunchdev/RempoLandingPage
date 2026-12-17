@@ -37,21 +37,23 @@ const PLAYER = `<!doctype html><meta charset="utf-8"><body style="margin:0;backg
   send("ready", { src: location.href });
 </script>`;
 const TEST_ID = "WelcomeTestPlayback0123456789";
-// GoHighLevel's booking widget, as the page meets it: the iframe-resizer side. It waits for the page's opening message,
-// answers with its height, and reports a new height when the visitor moves on (here, after 400 ms). It records what the
-// page sent it.
-const CAL_SRC = "https://api.leadconnectorhq.com/widget/booking/TestSetupCalendar01";
+// GoHighLevel's booking widget, as the page meets it (the live one, checked on 2026-12-17, behaves the same): it says
+// "[iFrameResizerChild]Ready", waits for the page's opening message, answers with its height and reports a new one when
+// the visitor moves on (here, after 400 ms); it asks the page for its details ("fetch-query-params") and keeps the answer.
+const CAL_SRC = "https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI";
 const WIDGET = `<!doctype html><meta charset="utf-8"><body style="margin:0;font:16px sans-serif">Pick a date<script>
-  window.got = [];
+  window.got = []; window.prefill = null;
   addEventListener("message", (e) => {
-    got.push(String(e.data));
+    got.push(typeof e.data === "string" ? e.data : JSON.stringify(e.data));
+    if (Array.isArray(e.data) && e.data[0] === "query-params") { window.prefill = e.data; return; }
     if (typeof e.data !== "string" || !e.data.startsWith("[iFrameSizer]setup-calendar:")) return;
-    if (got.length > 1) return;
+    if (got.filter((m) => m.startsWith("[iFrameSizer]")).length > 1) return;
     parent.postMessage("[iFrameSizer]setup-calendar:1234:600:init", "*");
     setTimeout(() => parent.postMessage("[iFrameSizer]setup-calendar:1310:600:resizeObserver", "*"), 400);
   });
+  parent.postMessage("[iFrameResizerChild]Ready", "*");
+  setTimeout(() => parent.postMessage(["fetch-query-params", "", "loc123"], "*"), 150);
 </script>`;
-const CAL_IFRAME = `<iframe class="wl-cal-frame" id="setup-calendar" src="${CAL_SRC}" title="Book your setup call"></iframe>`;
 const PAGE = "/start/welcome";
 const PAID = "Your payment went through, and your receipt is on its way to your inbox.";
 const CLEARING = "Your payment is still clearing. We'll email you as soon as it goes through.";
@@ -71,7 +73,7 @@ const PC = { viewport: { width: 1440, height: 900 } };
 
 // Opens the page. session: what /api/checkout answers about the session (an object, a status number, or "abort");
 // video: true sets a test playback ID; consent: "denied" | "granted" | "gpc"; mux: "hang" never answers the player.
-async function open(path = PAGE, { opts = PC, session, video = false, calendar = false, consent, mux, before: prep } = {}) {
+async function open(path = PAGE, { opts = PC, session, video = false, consent, mux, before: prep } = {}) {
   const ctx = await browser.newContext(opts);
   const seen = { mux: [], trackers: [], api: [], requests: [] };
   ctx.on("request", (r) => { const u = r.url(); seen.requests.push(u); if (TRACKERS.test(new URL(u).hostname)) seen.trackers.push(u); });
@@ -87,19 +89,11 @@ async function open(path = PAGE, { opts = PC, session, video = false, calendar =
     if (typeof session === "number") return route.fulfill({ status: session, contentType: "application/json", body: "{}" });
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session || {}) });
   });
-  // The calendar: the embed's iframe in place of the placeholder, as it will be once the owner sends it
-  await ctx.route(/^https:\/\/api\.leadconnectorhq\.com\//, (route) => {
+  // The calendar: GoHighLevel's widget on the owner's branded domain, answered by the stand-in above
+  await ctx.route(/^https:\/\/link\.remposystem\.com\//, (route) => {
     seen.calendar = (seen.calendar || []).concat(route.request().url());
     return route.fulfill({ status: 200, contentType: "text/html", body: WIDGET });
   });
-  if (calendar) {
-    await ctx.route((u) => u.pathname === PAGE, async (route) => {
-      const res = await route.fetch();
-      const html = (await res.text()).replace(/<div class="wl-cal-wait" data-calendar-pending>[^]*?<\/div>/, CAL_IFRAME);
-      assert.ok(html.includes(CAL_IFRAME), "start/welcome/index.html: the calendar's placeholder moved, so the test could not put the embed in");
-      return route.fulfill({ response: res, body: html });
-    });
-  }
   if (video) {
     await ctx.route(/\/start\/welcome\.mjs$/, async (route) => {
       const res = await route.fetch();
@@ -274,7 +268,7 @@ test("consent: no choice yet, declined, allowed, or Global Privacy Control, noth
     assert.equal(src.searchParams.get("disable-mux-data"), "true", `${state}: Mux Data`);
     assert.equal(src.searchParams.get("disable-cookies"), "true", `${state}: Mux's cookies`);
     assert.deepEqual(seen.trackers, [], `${state}: a tracker loaded`);
-    assert.deepEqual(seen.requests.filter((u) => !u.startsWith(base) && !u.startsWith("https://player.mux.com/")), [], `${state}: a request left the site`);
+    assert.deepEqual(seen.requests.filter((u) => !u.startsWith(base) && !u.startsWith("https://player.mux.com/") && u !== CAL_SRC), [], `${state}: a request left the site (other than the player and the calendar)`);
     assert.deepEqual(await ctx.cookies(), [], `${state}: a cookie was set`);
     assert.equal(await page.evaluate(() => typeof window.fbq + typeof window.clarity), "undefinedundefined", `${state}: a tracker's function is on the page`);
     assert.deepEqual(errors, [], `${state}: console errors`);
@@ -302,7 +296,7 @@ test("keyboard and screen readers: skip link first, a named calendar section, an
 
 test("the calendar: GoHighLevel's widget loads with the page, under the video, and the page sizes it to the calendar without GoHighLevel's script", async () => {
   for (const [size, opts] of [["phone", PHONE], ["pc", PC]]) {
-    const { ctx, page, seen, errors } = await open(PAGE, { opts, calendar: true, video: true });
+    const { ctx, page, seen, errors } = await open(PAGE, { opts, video: true });
     const frame = page.locator("#setup-calendar");
     assert.equal(await page.evaluate(() => document.getElementById("welcome-video").nextElementSibling.id), "setup-call", `${size}: the calendar is not right under the video`);
     assert.equal(await frame.getAttribute("src"), CAL_SRC, `${size}: the calendar's address`);
@@ -326,7 +320,7 @@ test("the calendar: GoHighLevel's widget loads with the page, under the video, a
 });
 
 test("the calendar's size messages count only from the calendar itself", async () => {
-  const { ctx, page } = await open(PAGE, { opts: PC, calendar: true });
+  const { ctx, page } = await open(PAGE, { opts: PC });
   const frame = page.locator("#setup-calendar");
   await until(async () => (await frame.evaluate((f) => f.getBoundingClientRect().height)) === 1310, "the calendar's own size");
   // The page itself (or any other window) claiming a size for the calendar is ignored
@@ -336,8 +330,49 @@ test("the calendar's size messages count only from the calendar itself", async (
   await ctx.close();
 });
 
-test("until the calendar is in, its place is held and names no other way to book", { todo: "waiting for the owner's GoHighLevel setup-call calendar" }, async () => {
-  const { ctx, page } = await open();
-  assert.equal(await page.locator("#setup-calendar").count(), 1, "the GoHighLevel calendar is not in the page yet");
+test("the calendar is in the page's HTML, the owner's GoHighLevel calendar, without GoHighLevel's script", async () => {
+  const html = await (await fetch(`${base}${PAGE}`)).text();
+  assert.ok(html.includes(`<iframe class="wl-cal-frame" id="setup-calendar" src="${CAL_SRC}" title="Book your setup call"></iframe>`), "the calendar's iframe");
+  assert.ok(!/form_embed\.js|<script[^>]+remposystem/.test(html.replace(/<!--[^]*?-->/g, "")), "GoHighLevel's script is in the page");
+});
+
+test("the calendar's form opens filled in with the buyer's checkout details, by message only: never in an address or on the page", async () => {
+  const details = { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" };
+  const want = { first_name: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", single_line_8nx9: "Maple Street Plumbing" };
+  for (const [what, session, expected] of [
+    ["after paying", { paid: true, processing: false, expired: false, test: false, prefill: details }, want],
+    ["a payment still clearing", { paid: false, processing: true, expired: false, test: false, prefill: { ...details, business: "" } }, { ...want, single_line_8nx9: undefined }],
+    ["opened directly", undefined, {}]
+  ]) {
+    const path = session ? `${PAGE}?session_id=cs_test_e2ePrefill000001` : PAGE;
+    const { ctx, page, seen, errors } = await open(path, { opts: PHONE, session });
+    const cal = await until(() => page.frames().find((f) => f.url() === CAL_SRC), `${what}: the calendar`);
+    const answer = await until(() => cal.evaluate(() => window.prefill), `${what}: the page's answer to the calendar`);
+    assert.equal(answer[0], "query-params");
+    assert.deepEqual(answer[1], JSON.parse(JSON.stringify(expected)), `${what}: the details the calendar got`);
+    assert.equal(answer[2], `${base}${PAGE}`, `${what}: the page's address it got (no query)`);
+    assert.equal(answer[3], "", `${what}: no referrer passed on`);
+    assert.equal(answer[4], "setup-calendar");
+    const text = await page.evaluate(() => document.body.innerText);
+    assert.doesNotMatch(text, /Tom|maplestreet|Maple Street|5125550134/, `${what}: the page shows the buyer's details`);
+    assert.ok(seen.requests.every((u) => !/Tom|maplestreet|Maple|5125550134/.test(decodeURIComponent(u))), `${what}: a detail went into an address`);
+    assert.equal(new URL(page.url()).search, "", `${what}: the address kept a query`);
+    assert.deepEqual(errors, [], `${what}: console errors`);
+    await ctx.close();
+  }
+});
+
+test("the details wait for the calendar, and the calendar for the details: a late answer from /api/checkout still reaches it", async () => {
+  const ctx = await browser.newContext(PHONE);
+  await ctx.route(/^https:\/\/link\.remposystem\.com\//, (route) => route.fulfill({ status: 200, contentType: "text/html", body: WIDGET }));
+  await ctx.route(/\/api\/checkout(\?|$)/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));   // the calendar asks first
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ paid: true, processing: false, expired: false, test: true, prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "", business: "" } }) });
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${base}${PAGE}?session_id=cs_test_e2eLate00000001`);
+  const cal = await until(() => page.frames().find((f) => f.url() === CAL_SRC), "the calendar");
+  const answer = await until(() => cal.evaluate(() => window.prefill), "the late answer", 10000);
+  assert.deepEqual(answer[1], { first_name: "Tom", email: "tom@maplestreet.com" });
   await ctx.close();
 });

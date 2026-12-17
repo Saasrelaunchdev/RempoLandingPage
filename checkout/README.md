@@ -57,7 +57,7 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Done For You: monthly, yearly and setup prices; the tune-up add-on | Stripe prices with the lookup keys `rempo_dfy_monthly`, `rempo_dfy_annual`, `rempo_dfy_setup`, `rempo_gbp_tuneup` |
 | Engine software prices (only if sold online) | Stripe prices: `rempo_engine_*`. The 7-Day Jumpstart is not sold online (owner, 2026-12-12): create no `rempo_jumpstart` price, so its buyers go to the call. The thank-you page is made for the monthly plans' setup call |
 | Sam's welcome video: the Mux playback ID | `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` (until then the thank-you page shows the poster and no player) |
-| The setup-call calendar: GoHighLevel's embed code or calendar ID, and its slot length | `start/welcome/index.html`, in place of the placeholder (see "The thank-you page") |
+| The setup-call calendar | Done (2026-12-17): "Launch Call – Onboarding", 30 minutes, in `start/welcome/index.html`. Still on the owner's side in GoHighLevel: the consent texts' template blanks ([BUSINESS NAME], [USE_CASE_FROM_CAMPAIGN_DESCRIPTION]) and the form's Privacy Policy and Terms links, which point to example.com |
 | Guarantee | `SETTINGS.guarantee` in `api/_lib/checkout/config.mjs` (none is shown until it is set) |
 | Sales tax | If yes: Stripe Tax set up in Stripe, then `STRIPE_AUTOMATIC_TAX=true` in Vercel |
 | Legal business name, mailing address | `legal-src/settings.mjs` (`legalName`, `address`) and `meta/content/site.mjs` (`company`, `postalAddress`), then both builds |
@@ -199,24 +199,29 @@ GoHighLevel setup-call calendar directly under it with nothing between them (the
 below" and points down at it), then what to have ready, three facts on what happens after the call, the questions
 address, "Read the transcript", and the footer with the legal links and Cookie settings.
 
-- **Nothing about the buyer.** The page shows no name or email, and `/api/checkout?session_id=` tells it only whether
-  the payment went through or is still clearing (a bank debit), and whether it was a test. The page then takes the
-  session id out of the address. Opened directly, it works the same, with the line for a payment that went through.
+- **The buyer's details.** The page shows no name or email, and takes the session id out of the address. For a
+  finished checkout, `/api/checkout?session_id=` also gives the four details the calendar's form asks for (first name,
+  email, phone, business name), which the page hands to the calendar by message, to its origin only, so its form opens
+  filled in (owner, 2026-12-17). Nothing else about the buyer. Opened directly, the page works the same and the form
+  starts empty.
 - **The video** is the VSL's player (`/assets/vsl.js`, the Meta ads page's configuration): the poster from
   `media/welcome/` (made by `node tools/welcome-poster.mjs "<the poster .jpg>"`) is the page's largest paint; the
   player comes in over it once `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` is set, muted with "Tap for sound", inline
   on phones, Mux Data and its cookies off, no chapters, no caption track (the captions are in the picture). Name the
   asset "Welcome to Rempo: your next step" in Mux: the player shows the asset's name whenever its controls are visible.
-- **The calendar** is GoHighLevel's booking widget, as an iframe written into the page's HTML, so it loads with the page
-  and never waits for the video. Buyers book in it on the page. Put in only the embed code's `<iframe>`, as
-  `<iframe class="wl-cal-frame" id="setup-calendar" src="<the widget's address>" title="Book your setup call"></iframe>`,
-  in place of the `data-calendar-pending` placeholder (the address is `https://api.leadconnectorhq.com/widget/booking/<id>`,
-  or the same path on a white-label domain). Leave out GoHighLevel's `form_embed.js`: in our page it would store a
-  contact fingerprint and the visit's details in rempo.io's storage, pass the page's address to GoHighLevel and could
-  rewrite it, all before any cookie choice. Its one job here, sizing the frame, is done by `start/welcome.mjs` with the
-  same iframe-resizer messages the widget answers. The calendar runs before any cookie choice, so it must load no
-  advertising or analytics tool: in GoHighLevel, give the setup-call calendar no pixel or tracking code. The test
-  "until the calendar is in" stays a todo in `npm run test:e2e` until the iframe is there.
+- **The calendar** is the owner's GoHighLevel "Launch Call – Onboarding" (30 minutes, the "Rempo" sub-account), the
+  booking widget on the branded domain: `<iframe class="wl-cal-frame" id="setup-calendar"
+  src="https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI" title="Book your setup call">`, written into the
+  page's HTML, so it loads with the page and never waits for the video. Buyers book in it on the page; it shows its own
+  thank-you message, no redirect. GoHighLevel's `form_embed.js` is left out: in our page it would store a contact
+  fingerprint and the visit's details in rempo.io's storage, pass the page's address to GoHighLevel and could rewrite
+  it, all before any cookie choice. Its jobs are done by `start/welcome.mjs` with the widget's own messages: the frame
+  is sized through iframe-resizer (the same opening message), and the widget's request for the page's details
+  (`fetch-query-params`) is answered with the buyer's. The form's fields are filled by their query keys (`FORM_KEYS`):
+  Business Name is a custom field (`single_line_8nx9`), so if it is ever replaced in GoHighLevel, its new key goes there.
+  The calendar runs before any cookie choice, so it must load no advertising or analytics tool: the owner confirmed it
+  has no pixel and no custom code. Inside its frame GoHighLevel keeps its own security cookie (Cloudflare's `__cf_bm`),
+  an id of its own (`ghl_analytics_user_id`, in the frame's storage) and Cloudflare's bot check on the form.
 - **No tracking here.** The page loads no pixel and no analytics in any consent state. The checkout reports no
   purchase to Meta (see "On purpose, not built here"), so nothing is counted twice; a booking event needs its own
   decision first.

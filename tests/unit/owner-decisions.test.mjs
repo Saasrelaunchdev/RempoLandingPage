@@ -325,6 +325,27 @@ test("2026-12-12: the thank-you page books the setup call: \"You're in.\", Sam's
   has(js, /export const VIDEO_PLAYBACK_ID = "[A-Za-z0-9]*";/, "start/welcome.mjs: the video's playback ID is no longer one constant");
   has(js, /src: "\/assets\/vsl\.js"/, "start/welcome.mjs no longer plays the video through the VSL's player (assets/vsl.js)");
   has(js, /history\.replaceState\(/, "start/welcome.mjs no longer takes the session id out of the address");
-  hasNot(js, /firstName|onboardingUrl|\.email\b|\.business\b/, "start/welcome.mjs reads the buyer's details again");
-  hasNot(read("api/checkout.mjs"), /firstName: m\.first_name|onboardingUrl/, "api/checkout.mjs tells the thank-you page about the buyer again");
+  // Since 2026-12-17 (the owner's request) the calendar's form opens filled in with the four checkout details: see that
+  // test. The page itself still shows nothing about the buyer, and no onboarding link reaches it.
+  hasNot(js, /onboardingUrl|textContent = [^;]*details|innerHTML/, "start/welcome.mjs shows the buyer's details, or the onboarding link, on the page");
+  hasNot(read("api/checkout.mjs"), /onboardingUrl/, "api/checkout.mjs gives the thank-you page the onboarding link again");
+});
+
+test("2026-12-17: the setup-call calendar is the owner's GoHighLevel calendar, embedded without form_embed.js, its form filled in by message", () => {
+  const page = read("start/welcome/index.html");
+  const markup = page.replace(/<!--[^]*?-->/g, "");
+  has(markup, /<iframe class="wl-cal-frame" id="setup-calendar" src="https:\/\/link\.remposystem\.com\/widget\/booking\/Yo2islxRaK5uA9ip2EiI" title="Book your setup call"><\/iframe>/,
+    "start/welcome/index.html: the owner's setup-call calendar (Launch Call – Onboarding) is gone or changed");
+  hasNot(markup, /form_embed\.js|<script[^>]+(remposystem|msgsndr|leadconnectorhq)/, "start/welcome/index.html loads GoHighLevel's script into the page");
+  hasNot(markup, /data-calendar-pending|support@rempo\.io<\/a>\.<\/p>\s*<\/div>\s*<\/section>/, "start/welcome/index.html: a stand-in or an email takes the calendar's place again");
+  const js = read("start/welcome.mjs");
+  has(js, /:8:false:false:32:true:true:null:offset:null:null:0`/, "start/welcome.mjs no longer sizes the calendar with its own resize messages");
+  // The buyer's details: only to the calendar's own origin, by message, never in an address
+  has(js, /postMessage\(\["query-params", \{ \.\.\.details \}, location\.origin \+ location\.pathname, "", frame\.id,[^)]*\], origin\)/,
+    "start/welcome.mjs no longer hands the buyer's details to the calendar, by message to its origin only");
+  has(js, /const FORM_KEYS = \{ firstName: "first_name", email: "email", phone: "phone", business: "single_line_8nx9" \};/,
+    "start/welcome.mjs: the calendar form's four fields changed");
+  hasNot(js, /\.src = |searchParams\.set\(/, "start/welcome.mjs changes an address (the calendar's or the page's) with the buyer's details");
+  const api = read("api/checkout.mjs");
+  has(api, /const prefill = s\.status === "complete" \? \{/, "api/checkout.mjs gives the details for checkouts the buyer did not finish");
 });

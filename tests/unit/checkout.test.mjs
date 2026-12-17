@@ -276,16 +276,25 @@ const SESSION = (over = {}) => ({ id: "cs_test_a1PaidSession0001", object: "chec
   line_items: { data: [{ price: { lookup_key: "rempo_dfy_monthly" } }, { price: { lookup_key: "rempo_dfy_setup" } }, { price: { lookup_key: "rempo_gbp_tuneup" } }] },
   ...over });
 
-// The thank-you page books the setup call (owner, 2026-12-12): it shows nothing about the buyer, so the answer carries
-// nothing about them either. Anyone holding the page's address could read it. The onboarding link goes by email only
-// (the email's test below checks it, filled in).
-test("GET /api/checkout?session_id: the thank-you page learns whether the payment went through, and nothing about the buyer", async () => {
+// The thank-you page books the setup call (owner, 2026-12-12). Its calendar's form opens filled in with what the buyer
+// gave at checkout (owner, 2026-12-17), so the answer carries those four details for a finished checkout, and nothing
+// else about the buyer: anyone holding the page's address could read it. The onboarding link goes by email only (the
+// email's test below checks it, filled in).
+test("GET /api/checkout?session_id: the thank-you page learns whether the payment went through, and the calendar form's four details", async () => {
   env();
   stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION() })]]);
   const r = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
-  assert.deepEqual(r.data, { paid: true, processing: false, expired: false, test: true, support: "support@rempo.io" });
-  assert.doesNotMatch(JSON.stringify(r.data), /Tom|maplestreet|Maple Street|5125550134|onboarding/i, "no detail of the buyer, no link");
-  assert.equal(r.headers["cache-control"], "no-store");
+  assert.deepEqual(r.data, { paid: true, processing: false, expired: false, test: true, support: "support@rempo.io",
+    prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" } });
+  assert.doesNotMatch(JSON.stringify(r.data), /onboarding|facebook|handle|Tom Maple|v_abc/i, "no link, no answers, no campaign, no other detail");
+  // A checkout the buyer did not finish: no details
+  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION({ status: "expired", payment_status: "unpaid" }) })]]);
+  const expired = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
+  assert.equal(expired.data.expired, true);
+  assert.equal(expired.data.prefill, undefined, "an unfinished checkout gives no details");
+  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION() })]]);
+  const again = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
+  assert.equal(again.headers["cache-control"], "no-store");
   stub([[at("api.stripe.com", /\/v1\/checkout\/sessions\//), () => ({ body: SESSION({ metadata: { source: "someone-else" } }) })]]);
   assert.equal((await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }))).status, 404, "only this site's sessions");
   assert.equal((await call(req({ url: "/api/checkout?session_id=../../x" }))).status, 400);
@@ -584,6 +593,7 @@ test("GET /api/checkout?session_id tells the thank-you page a payment that is st
   let r = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
   assert.equal(r.data.paid, false);
   assert.equal(r.data.processing, true);
+  assert.equal(r.data.prefill.email, "tom@maplestreet.com", "the buyer finished checkout: the calendar's form is filled in while the payment clears");
   stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_live_a1PaidSession0001"), () => ({ body: SESSION({ id: "cs_live_a1PaidSession0001", livemode: true }) })]]);
   r = await call(req({ url: "/api/checkout?session_id=cs_live_a1PaidSession0001" }));
   assert.equal(r.data.paid, true);

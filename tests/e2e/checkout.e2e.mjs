@@ -35,6 +35,8 @@ const OPEN = { open: true, mode: "test", reason: null,
 // Answers the page's calls to /api/checkout: the catalog, the order (recorded, then off to the thank-you page) and the
 // thank-you page's summary
 async function checkoutOpen(context, orders = []) {
+  // The thank-you page's calendar (GoHighLevel, on the owner's domain): a blank page here, no network
+  await context.route(/^https:\/\/link\.remposystem\.com\//, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>calendar</title>" }));
   await context.route(/\/api\/checkout(\?|$)/, async (route) => {
     const req = route.request(), url = new URL(req.url());
     const json = (body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -43,7 +45,8 @@ async function checkoutOpen(context, orders = []) {
       return json({ ok: true, url: `${base}/start/welcome?session_id=cs_test_e2eSession000001`, plan: "done-for-you", billing: "monthly" });
     }
     if (url.searchParams.get("session_id")) {
-      return json({ paid: true, processing: false, expired: false, test: true, support: "support@rempo.io" });
+      return json({ paid: true, processing: false, expired: false, test: true, support: "support@rempo.io",
+        prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" } });
     }
     return json(OPEN);
   });
