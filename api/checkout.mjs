@@ -12,13 +12,14 @@
 //   POST                    the buyer's answers and details from /start: stored as the lead "checkout-start" (best
 //                           effort), then a Stripe Checkout Session is opened. Answers { url } for the browser to go to.
 //
-// Closed until it is opened: with a live Stripe key, no session is opened until CHECKOUT_OPEN=true. A test key always
-// works, so the whole path can be tried with Stripe's test cards before launch.
+// Closed until it is opened: with a live Stripe key, no session is opened until CHECKOUT_OPEN=true. A test key works on
+// previews, so the whole path can be tried with Stripe's test cards before launch; on the production site a test key
+// also waits for CHECKOUT_OPEN=true (checkoutIsOpen in api/_lib/checkout/config.mjs).
 import { createHash } from "node:crypto";
 import { send, readJson, supabaseConfig, rest, deployment, notConnected } from "./_lib/lead-store.mjs";
 import { normalize, EMAIL, HONEYPOT } from "./_lib/lead-fields.mjs";
 import { notifyConfig } from "./_lib/lead-notify.mjs";
-import { SETTINGS, SOURCE, checkoutOpenFlag } from "./_lib/checkout/config.mjs";
+import { SETTINGS, SOURCE, checkoutOpenFlag, checkoutIsOpen, isProductionSite } from "./_lib/checkout/config.mjs";
 import { stripeConfig, stripe, stripeError, loadCatalog, publicPlan, sessionParams } from "./_lib/checkout/stripe.mjs";
 import { ghlConfig, ghlPing, ghlNotConnected, e164 } from "./_lib/checkout/ghl.mjs";
 import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_lib/checkout/store.mjs";
@@ -46,7 +47,7 @@ function sameOrigin(req) {
   if (!origin || !host(req)) return true;
   try { return new URL(origin).host === host(req); } catch { return false; }
 }
-const isOpen = (cfg) => cfg.ok && (cfg.mode === "test" || checkoutOpenFlag());
+const isOpen = checkoutIsOpen;
 
 export default async function handler(req, res) {
   if (req.method === "GET" || req.method === "HEAD") {
@@ -228,6 +229,7 @@ async function health(req, res) {
   if (!stripeOut.webhookSecret) stripeOut.webhookFix = "Set STRIPE_WEBHOOK_SECRET (whsec_...) from the webhook endpoint for https://<the-site>/api/stripe-webhook";
   const open = isOpen(cfg) && Boolean(stripeOut.plansOnSale && stripeOut.plansOnSale.length);
   if (cfg.mode === "live" && !checkoutOpenFlag()) stripeOut.closed = "Live key set: checkout stays closed until CHECKOUT_OPEN=true";
+  if (cfg.mode === "test" && isProductionSite() && !checkoutOpenFlag()) stripeOut.closed = "Test key on the production site: checkout stays closed. Put the test key on Preview only, and the live key on Production";
 
   const purchases = { ok: false };
   if (!store.ok) purchases.fix = storeNotConnected(store);

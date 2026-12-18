@@ -91,5 +91,10 @@ export function lookupKeys() {
   return [...new Set(keys)];
 }
 
-// Checkout with a live key stays closed until CHECKOUT_OPEN=true is set in Vercel. With a test key it always works.
+// Checkout with a live key stays closed until CHECKOUT_OPEN=true is set in Vercel. With a test key it works on previews
+// and locally, so the whole path can be tried with Stripe's test cards; on the production site (rempo.io) it too waits
+// for CHECKOUT_OPEN=true, so a test key left on Production never opens a test checkout to real visitors.
 export const checkoutOpenFlag = () => /^(1|true|yes|on)$/i.test(String(process.env.CHECKOUT_OPEN || "").trim());
+export const isProductionSite = () => String(process.env.VERCEL_ENV || "").trim() === "production";
+// Whether checkout opens, for a Stripe config from stripeConfig()
+export const checkoutIsOpen = (cfg) => Boolean(cfg && cfg.ok) && (checkoutOpenFlag() || (cfg.mode === "test" && !isProductionSite()));

@@ -654,3 +654,24 @@ test("the thank-you page's words follow the claim rules", async () => {
   assert.deepEqual(errors, []);
   assert.equal(strings[0].text, "You're in.");
 });
+
+// A test key opens the checkout on previews, never by itself on the production site: a test key left on Production would
+// otherwise send real visitors into a test checkout, where real cards fail
+test("a test key opens the checkout on a preview, but not on the production site until CHECKOUT_OPEN=true", async () => {
+  env({ VERCEL_ENV: "preview" });
+  stub([stripePrices]);
+  assert.equal((await call(req())).data.open, true, "a preview with a test key is open, for testing");
+  env({ VERCEL_ENV: "production" });
+  stub([stripePrices]);
+  let r = await call(req());
+  assert.equal(r.data.open, false);
+  assert.equal(r.data.reason, "closed");
+  r = await call(post(BUYER));
+  assert.equal(r.status, 503, "no session opens either");
+  stub([stripePrices, [() => true, () => ({ status: 401, body: {} })]]);
+  const health = await call(req({ url: "/api/checkout?health=1" }));
+  assert.match(health.data.stripe.closed, /Test key on the production site: checkout stays closed/);
+  env({ VERCEL_ENV: "production", CHECKOUT_OPEN: "true" });
+  stub([stripePrices]);
+  assert.equal((await call(req())).data.open, true, "the owner can still open it on purpose");
+});

@@ -25,7 +25,8 @@ Health report: https://<the-site>/api/checkout?health=1
 ```
 
 **Closed until it is opened.** With a live Stripe key, no checkout opens until `CHECKOUT_OPEN=true`. With a test key it
-always works, so the whole path can be tried with Stripe's test cards. Both pages ask `/api/checkout` whether the
+works on previews, so the whole path can be tried with Stripe's test cards; on the production site (rempo.io) a test key
+also stays closed until `CHECKOUT_OPEN=true`, so a test key left on Production never opens a test checkout to visitors. Both pages ask `/api/checkout` whether the
 checkout is open and switch by themselves: until it is, the landing page's "Get started" opens the call form and the
 Meta ads page shows no checkout link; within a minute of it opening (the answer is cached for 60 seconds), both send
 buyers to `/start`. A preview deployment with a test key is open, so its pages show the checkout for testing.
@@ -170,7 +171,8 @@ Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_K
 
 ## Try it (test mode)
 
-1. Set the test variables for Preview (or Production while closed), redeploy, open `/api/checkout?health=1`: fix what it lists until `"ready": true`.
+1. Set the test variables for **Preview only** (the test Stripe key never goes on Production), redeploy a preview, open
+   `/api/checkout?health=1` on it: fix what it lists until `"ready": true`.
 2. On the preview, click "Get started" on the landing page (it goes to `/start`), answer, pay with card
    `4242 4242 4242 4242`, any future date, any CVC. Use your own email as the buyer's.
 3. Expect: the thank-you page with the test-mode pill, "You're in.", Sam's video and the setup-call calendar; within a
