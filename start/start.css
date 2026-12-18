@@ -31,6 +31,10 @@ fieldset.st-card > .st-legend{float:left}
 .st-sum dt{color:var(--c-text)}
 .st-sum dd{margin:0;font-weight:600;color:var(--c-heading);text-align:right;white-space:nowrap}
 .st-sum .st-total{padding-top:8px;border-top:1px solid var(--c-line)}
+/* The waived setup fee (owner, 2026-12-18): the amount crossed out, and the VSL's words beside it */
+.st-sum .st-waived dd{white-space:normal;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:4px 8px}
+.st-sum .st-waived s{color:var(--c-text);font-weight:500}
+.st-sum .st-waived span{font-size:13px;font-weight:600;color:var(--c-heading)}
 .st-sum .st-total dt,.st-sum .st-total dd{font-weight:700;color:var(--c-heading)}
 .st-terms,.st-bump,.st-guarantee,.st-secure{margin:0;font-size:14.5px;line-height:1.5;color:var(--c-text)}
 .st-guarantee{display:flex;gap:10px;align-items:flex-start;font-weight:600;color:var(--c-heading)}

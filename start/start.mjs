@@ -62,6 +62,17 @@ function row(label, value, total) {
   return d;
 }
 
+// The setup fee when it is waived, as the VSL shows it: the amount crossed out, "Waived when you sign up on this page"
+function waivedRow(amount) {
+  const d = row("Setup, once", "");
+  d.className = "st-waived";
+  const dd = d.querySelector("dd"), was = document.createElement("s"), tag = document.createElement("span");
+  was.textContent = amount;
+  tag.textContent = "Waived when you sign up on this page";
+  dd.append(was, " ", tag);
+  return d;
+}
+
 // The plan card: price per profile, the setup fee, what is paid today, the renewal terms, the guarantee once there is one
 function renderPlan() {
   const plan = catalog.plans[current.plan];
@@ -82,7 +93,8 @@ function renderPlan() {
   if (both) {
     const opts = catalog.settings;
     $("#opt-monthly").textContent = `Monthly, ${formatMoney(plan.monthly.amount, plan.currency)} a month`;
-    $("#opt-annual").textContent = `Yearly, ${formatMoney(plan.annual.amount, plan.currency)} a year${plan.setup && opts.setupWaivedOnAnnual ? ", no setup fee" : ""}`;
+    // ", no setup fee" marks the yearly option only while monthly still pays one; online, both are waived (the sum says so)
+    $("#opt-annual").textContent = `Yearly, ${formatMoney(plan.annual.amount, plan.currency)} a year${plan.setup && opts.setupWaivedOnAnnual && !opts.setupWaivedOnline ? ", no setup fee" : ""}`;
   }
   const billing = plan.mode === "payment" ? "once" : both ? picked("billing") || "monthly" : plan.monthly ? "monthly" : "annual";
   const s = priceSummary(plan, billing, profiles, catalog.settings);
@@ -94,6 +106,7 @@ function renderPlan() {
     const each = `${formatMoney(s.recurring, plan.currency)} a ${s.per}`;
     sum.append(row(s.profiles > 1 ? `${s.profiles} Google profiles at ${each} each` : `1 Google profile at ${each}`, formatMoney(s.renews, plan.currency)));
     if (s.setup) sum.append(row("Setup, once", formatMoney(s.setup, plan.currency)));
+    else if (s.setupWaived) sum.append(waivedRow(formatMoney(s.setupWaived, plan.currency)));
   }
   sum.append(row("Today", formatMoney(s.today, plan.currency), true));
   const bump = $("#st-bump");

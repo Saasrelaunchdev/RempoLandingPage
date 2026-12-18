@@ -76,7 +76,7 @@ export function onboardingEmailNotReady(cfg) {
 /* ---------- The email ---------- */
 const html = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// "Done For You, monthly, 2 Google profiles"; "7-Day Google Profile Jumpstart"
+// "Done For You, monthly, 2 Google profiles"; "Google Profile Jumpstart"
 export function planLine(p) {
   const recurring = p.billing === "monthly" || p.billing === "annual";
   return [p.planLabel, recurring && (p.billing === "annual" ? "yearly" : "monthly"),

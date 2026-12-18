@@ -62,10 +62,13 @@ export default {
   checkoutUrl: "/start",
   checkoutCheck: "/api/checkout",
 
-  // The offer. Undecided in the GTM (dashboards 06, 09, 12 are PLANNED), so the page states no price or terms.
-  // When decided: set decided: true and line to the exact words the founder approved (for example the GTM's planned
-  // line "$297 a month per Google profile, $497 setup..."), and the FAQ's cost answer shows it.
-  offer: { decided: false, line: null },
+  // The offer, decided (owner, 2026-12-18): the prices Sam states in the VSL ("What does it cost?", 7:39), the prices
+  // that stay. The FAQ's cost answer shows line, the same words as the landing page's. The checkout charges the same
+  // prices (PRICING in ../../api/_lib/checkout/config.mjs). A new price needs the owner's word first.
+  offer: {
+    decided: true,
+    line: "$149 a month for each location you have on Google. The one-time $297 setup fee is waived when you sign up on this page. Or pay $1,490 for the year, 10 months' price for 12."
+  },
 
   // The Meta dataset (pixel) id. Public by nature (it is in every page's source). Set the same id as META_PIXEL_ID in
   // Vercel, with META_CAPI_TOKEN, for the Conversions API. Until set, the page loads no pixel.

@@ -64,7 +64,7 @@ export default async function handler(req, res) {
 /* ---------- GET: the plans on sale ---------- */
 function shownSettings() {
   return { maxProfiles: SETTINGS.maxProfiles, guarantee: SETTINGS.guarantee, setupPerProfile: SETTINGS.setupPerProfile,
-    setupWaivedOnAnnual: SETTINGS.setupWaivedOnAnnual, supportEmail: SETTINGS.supportEmail };
+    setupWaivedOnAnnual: SETTINGS.setupWaivedOnAnnual, setupWaivedOnline: SETTINGS.setupWaivedOnline, supportEmail: SETTINGS.supportEmail };
 }
 async function catalog(res) {
   const cfg = stripeConfig();

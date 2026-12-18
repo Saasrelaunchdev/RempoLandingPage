@@ -369,3 +369,28 @@ test("2026-12-17: the setup call is booked on the page by picking a time and con
   has(api, /if \(m\.source !== SOURCE\)/, "api/setup-call.mjs books for other sales on the Stripe account");
   hasNot(api, /send\(res, 200, \{[^}]*(email|phone|firstName|business|contact)/, "api/setup-call.mjs answers with the buyer's details");
 });
+
+test("2026-12-18: the VSL's prices are the ones that stay: $149 a month per location, $1,490 a year, the $297 setup waived online, the $197 Jumpstart; no Engine software", async () => {
+  const { PRICING, PLANS, SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
+  assert.deepEqual(PRICING, { rempo_dfy_monthly: 14900, rempo_dfy_annual: 149000, rempo_dfy_setup: 29700, rempo_jumpstart: 19700 },
+    "api/_lib/checkout/config.mjs: PRICING is no longer the VSL's prices (change it only when the owner decides a new price)");
+  assert.equal(SETTINGS.setupWaivedOnline, true, "the setup fee is charged online again (the VSL: waived if you sign up on this page)");
+  assert.deepEqual(Object.keys(PLANS).sort(), ["done-for-you", "jumpstart"], "a plan other than Done For You and the Jumpstart is back (Engine software was dropped)");
+  hasNot(JSON.stringify(PLANS.jumpstart), /7-Day|day 7/, "the Jumpstart is two weeks in the VSL, not 7 days");
+  const { buildCatalog } = await import("../../api/_lib/checkout/stripe.mjs");
+  const p = (key, amount, interval) => ({ id: `price_${key}`, lookup_key: key, unit_amount: amount, currency: "usd", type: interval ? "recurring" : "one_time",
+    ...(interval ? { recurring: { interval, interval_count: 1 } } : {}), product: { name: "Rempo", active: true } });
+  const c = buildCatalog({ rempo_dfy_monthly: p("rempo_dfy_monthly", 29700, "month"), rempo_dfy_annual: p("rempo_dfy_annual", 149000, "year") });
+  assert.equal(c.plans["done-for-you"].monthly, undefined, "the checkout charges a price that differs from the decided one");
+  const { routeFor } = await import("../../assets/checkout-shared.mjs");
+  assert.equal(routeFor({ profiles: "1", software: "yes", runs: "office" }).plan, "done-for-you", "'Someone in my office' leads somewhere other than Done For You");
+  const line = "$149 a month for each location you have on Google. The one-time $297 setup fee is waived when you sign up on this page. Or pay $1,490 for the year, 10 months' price for 12.";
+  const { default: site } = await import("../../meta/content/site.mjs");
+  assert.deepEqual(site.offer, { decided: true, line }, "meta/content/site.mjs: the decided offer line changed");
+  for (const page of LANDING) {
+    const html = read(page).replace(/&#39;/g, "'");
+    has(html, /What does it cost\?/, `${page}: the cost question is gone`);
+    assert.ok(html.includes(line), `${page}: the cost answer is not the VSL's prices`);
+    hasNot(html, /\$297 a month|\$497|\$2,970|Engine software/, `${page}: an old price or Engine software is back`);
+  }
+});
