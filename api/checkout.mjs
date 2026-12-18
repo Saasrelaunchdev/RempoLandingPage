@@ -2,24 +2,29 @@
 //
 //   GET                     the plans on sale and their prices, read from Stripe by lookup key: what /start shows.
 //                           A plan whose prices are not in Stripe is not on sale; its buyers are sent to the call.
-//   GET ?session_id=cs_...  what the thank-you page (/start/welcome) shows: whether the payment went through, the buyer's
-//                           first name and email, the founder's onboarding link with their details filled in, and
-//                           whether the site emails that link to them too (the Stripe webhook does)
+//   GET ?session_id=cs_...  what the thank-you page (/start/welcome) needs: whether the payment went through or is still
+//                           clearing, whether it was a test, and, for a completed checkout, the four details the setup-call
+//                           calendar's form asks for (first name, email, phone, business), which the page hands to the
+//                           calendar so the buyer only checks them (owner, 2026-12-17). The page shows none of them itself
+//                           and puts none in an address. Nothing else about the buyer, and no onboarding link (it goes by
+//                           email, from the webhook)
 //   GET ?health=1           what this deployment sees and what to fix: names and true or false, never a value
 //   POST                    the buyer's answers and details from /start: stored as the lead "checkout-start" (best
 //                           effort), then a Stripe Checkout Session is opened. Answers { url } for the browser to go to.
 //
-// Closed until it is opened: with a live Stripe key, no session is opened until CHECKOUT_OPEN=true. A test key always
-// works, so the whole path can be tried with Stripe's test cards before launch.
+// Closed until it is opened: with a live Stripe key, no session is opened until CHECKOUT_OPEN=true. A test key works on
+// previews, so the whole path can be tried with Stripe's test cards before launch; on the production site a test key
+// also waits for CHECKOUT_OPEN=true (checkoutIsOpen in api/_lib/checkout/config.mjs).
 import { createHash } from "node:crypto";
 import { send, readJson, supabaseConfig, rest, deployment, notConnected } from "./_lib/lead-store.mjs";
 import { normalize, EMAIL, HONEYPOT } from "./_lib/lead-fields.mjs";
 import { notifyConfig } from "./_lib/lead-notify.mjs";
-import { PLANS, SETTINGS, SOURCE, checkoutOpenFlag } from "./_lib/checkout/config.mjs";
+import { SETTINGS, SOURCE, checkoutOpenFlag, checkoutIsOpen, isProductionSite } from "./_lib/checkout/config.mjs";
 import { stripeConfig, stripe, stripeError, loadCatalog, publicPlan, sessionParams } from "./_lib/checkout/stripe.mjs";
 import { ghlConfig, ghlPing, ghlNotConnected, e164 } from "./_lib/checkout/ghl.mjs";
 import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_lib/checkout/store.mjs";
-import { onboardingLink, onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
+import { onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
+import { openTimes, setupCalendarId } from "./_lib/checkout/setup-call.mjs";
 import { routeFor } from "../assets/checkout-shared.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
@@ -42,7 +47,7 @@ function sameOrigin(req) {
   if (!origin || !host(req)) return true;
   try { return new URL(origin).host === host(req); } catch { return false; }
 }
-const isOpen = (cfg) => cfg.ok && (cfg.mode === "test" || checkoutOpenFlag());
+const isOpen = checkoutIsOpen;
 
 export default async function handler(req, res) {
   if (req.method === "GET" || req.method === "HEAD") {
@@ -76,7 +81,7 @@ async function catalog(res) {
   }
 }
 
-/* ---------- GET ?session_id=: the thank-you page (the onboarding link: api/_lib/checkout/onboarding.mjs) ---------- */
+/* ---------- GET ?session_id=: the thank-you page. The payment's state, test mode, and the calendar form's details ---------- */
 async function summary(res, sessionId) {
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return send(res, 400, { error: "invalid session" });
   const cfg = stripeConfig();
@@ -94,21 +99,19 @@ async function summary(res, sessionId) {
   const s = r.data, m = s.metadata || {};
   if (m.source !== SOURCE) return send(res, 404, { error: "not found", support: SETTINGS.supportEmail });
   const paid = s.status === "complete" && (s.payment_status === "paid" || s.payment_status === "no_payment_required");
-  const email = String((s.customer_details && s.customer_details.email) || s.customer_email || "");
-  const plan = PLANS[m.plan];
-  const onboardingUrl = paid ? onboardingLink({ firstName: m.first_name, email, phone: e164(m.phone), business: m.business }) : null;
+  // Only for a checkout the buyer finished: what they typed on /start (Stripe has the email), for the calendar's form
+  const prefill = s.status === "complete" ? {
+    firstName: str(m.first_name, 100),
+    email: str((s.customer_details && s.customer_details.email) || s.customer_email || "", 254),
+    phone: e164(m.phone) || "",
+    business: str(m.business, 200)
+  } : null;
   return send(res, 200, {
     paid,
     processing: s.status === "complete" && !paid,
     expired: s.status === "expired",
-    firstName: m.first_name || "",
-    business: m.business || "",
-    email,
-    plan: plan ? plan.label : "",
     test: !s.livemode,
-    onboardingUrl,
-    // The Stripe webhook emails the same link to the buyer, so the page can say it is on its way
-    emailed: Boolean(onboardingUrl && email && onboardingEmailConfig().ok),
+    ...(prefill ? { prefill } : {}),
     support: SETTINGS.supportEmail
   });
 }
@@ -226,6 +229,7 @@ async function health(req, res) {
   if (!stripeOut.webhookSecret) stripeOut.webhookFix = "Set STRIPE_WEBHOOK_SECRET (whsec_...) from the webhook endpoint for https://<the-site>/api/stripe-webhook";
   const open = isOpen(cfg) && Boolean(stripeOut.plansOnSale && stripeOut.plansOnSale.length);
   if (cfg.mode === "live" && !checkoutOpenFlag()) stripeOut.closed = "Live key set: checkout stays closed until CHECKOUT_OPEN=true";
+  if (cfg.mode === "test" && isProductionSite() && !checkoutOpenFlag()) stripeOut.closed = "Test key on the production site: checkout stays closed. Put the test key on Preview only, and the live key on Production";
 
   const purchases = { ok: false };
   if (!store.ok) purchases.fix = storeNotConnected(store);
@@ -258,10 +262,26 @@ async function health(req, res) {
   if (!mail.ok) onboardingEmail[mail.on ? "fix" : "note"] = onboardingEmailNotReady(mail);
   else onboardingEmail.check = "The sender's domain must be verified in Resend (Domains): a test purchase shows whether the email arrives";
 
+  // The setup call booked on the thank-you page (/api/setup-call): the token must reach the calendar. Without it the page
+  // still works, with GoHighLevel's booking page and its form in the calendar's place.
+  const setupCall = { ok: false, calendarId: setupCalendarId() };
+  if (!ghl.ok) setupCall.fix = ghlNotConnected(ghl);
+  else {
+    try {
+      const days = await openTimes(ghl, { timezone: "America/Chicago" });
+      setupCall.ok = true;
+      setupCall.daysWithOpenTimes = days.length;
+      if (!days.length) setupCall.note = "No open times in the next 30 days: set the calendar's availability in GoHighLevel";
+    } catch (e) {
+      setupCall.fix = e && (e.status === 401 || e.status === 403)
+        ? "Give the GHL_TOKEN private integration calendar access (View Calendars, View Calendar Events, Edit Calendar Events), then redeploy"
+        : `GoHighLevel did not give the calendar's open times (${String(e && e.message).slice(0, 160)})`;
+    }
+  }
   const notices = { email: Boolean(n.email), slack: Boolean(n.slack) };
   const leadsOut = { ok: leads.ok, ...(leads.ok ? {} : { fix: notConnected(leads) }) };
   const placeholders = [SETTINGS.guarantee ? null : "guarantee: no guarantee line yet (api/_lib/checkout/config.mjs)"].filter(Boolean);
   const ready = Boolean(stripeOut.ok && stripeOut.webhookSecret && stripeOut.plansOnSale && stripeOut.plansOnSale.length && purchases.ok && gohighlevel.ok && onboarding.ok
     && (onboardingEmail.ok || !onboardingEmail.on));
-  send(res, 200, { ready, open, stripe: stripeOut, purchases, gohighlevel, onboarding, onboardingEmail, leads: leadsOut, notices, placeholders, deployment: deployment(), vars });
+  send(res, 200, { ready, open, stripe: stripeOut, purchases, gohighlevel, setupCall, onboarding, onboardingEmail, leads: leadsOut, notices, placeholders, deployment: deployment(), vars });
 }

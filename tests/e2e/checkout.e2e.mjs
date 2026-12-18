@@ -1,7 +1,8 @@
 // End to end, in Chromium, against the local server: both pages lead to the same checkout. The landing page's "Get
 // started" and the Meta ads page's "Rather skip the call? Get started" go to /start once /api/checkout says the
 // checkout is open, and keep the call form (or show no link) until then. /start remembers which page sent the buyer
-// and fills in what the Gap Check already has; the thank-you page shows the setup link and says it is emailed too.
+// and fills in what the Gap Check already has. Both land on the same thank-you page: "You're in.", Sam's welcome video,
+// the setup-call calendar right under it, and nothing about the buyer (tests/e2e/welcome.e2e.mjs has the rest of it).
 // Stripe stays out of it: the browser's calls to /api/checkout are answered here, except where the real function's
 // own answer is the point (no Stripe key: closed).
 //   npm run test:e2e        (needs Playwright with Chromium)
@@ -30,11 +31,12 @@ const OPEN = { open: true, mode: "test", reason: null,
   settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, supportEmail: "support@rempo.io" },
   plans: { "done-for-you": { id: "done-for-you", label: "Done For You", blurb: "Our team runs your Google reviews for you.", includes: ["Setup done by our team"],
     mode: "subscription", currency: "usd", monthly: { amount: 29700, name: "Done For You" }, setup: { amount: 49700, name: "Setup" } } } };
-const LINK = "https://link.example.com/onboarding?first_name=Tom&email=tom%40maplestreet.com";
 
 // Answers the page's calls to /api/checkout: the catalog, the order (recorded, then off to the thank-you page) and the
 // thank-you page's summary
 async function checkoutOpen(context, orders = []) {
+  // The thank-you page's calendar (GoHighLevel, on the owner's domain): a blank page here, no network
+  await context.route(/^https:\/\/link\.remposystem\.com\//, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>calendar</title>" }));
   await context.route(/\/api\/checkout(\?|$)/, async (route) => {
     const req = route.request(), url = new URL(req.url());
     const json = (body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -43,14 +45,27 @@ async function checkoutOpen(context, orders = []) {
       return json({ ok: true, url: `${base}/start/welcome?session_id=cs_test_e2eSession000001`, plan: "done-for-you", billing: "monthly" });
     }
     if (url.searchParams.get("session_id")) {
-      return json({ paid: true, processing: false, expired: false, firstName: "Tom", business: "Maple Street Plumbing", email: "tom@maplestreet.com",
-        plan: "Done For You", test: true, onboardingUrl: LINK, emailed: true, support: "support@rempo.io" });
+      return json({ paid: true, processing: false, expired: false, test: true, support: "support@rempo.io",
+        prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" } });
     }
     return json(OPEN);
   });
   return orders;
 }
 const getStarted = (page) => page.locator('[data-cta="buy"]');
+
+// The thank-you page, whichever page the buyer came from: "You're in.", the payment line, Sam's video with the setup-call
+// calendar right under it, the session id out of the address, and nothing about the buyer anywhere on the page
+async function thankYouPage(page, from) {
+  await page.waitForSelector("[data-test]:not([hidden])");        // the session was checked: a test-mode purchase
+  assert.equal((await page.textContent("h1")).trim(), "You're in.", `${from}: the heading`);
+  assert.match(await page.textContent("#wl-line"), /^Your payment went through, and your receipt is on its way to your inbox\.$/, `${from}: the line`);
+  assert.equal(await page.evaluate(() => document.getElementById("welcome-video").nextElementSibling.id), "setup-call", `${from}: the calendar is not right under the video`);
+  assert.equal(new URL(page.url()).searchParams.get("session_id"), null, `${from}: the session id stayed in the address`);
+  const text = await page.evaluate(() => document.body.innerText);
+  assert.doesNotMatch(text, /Tom|maplestreet|Maple Street|5125550134/, `${from}: the page shows the buyer's details`);
+  assert.equal(await page.locator("text=Start my setup").count(), 0, `${from}: the onboarding button is back`);
+}
 
 test("landing page, checkout not open: Get started opens the call form", async () => {
   const page = await browser.newPage();
@@ -66,7 +81,7 @@ test("landing page, checkout not open: Get started opens the call form", async (
   await page.close();
 });
 
-test("landing page, checkout open: every Get started goes to /start, and the buyer pays and gets the setup link", async () => {
+test("landing page, checkout open: every Get started goes to /start, and the buyer pays and lands on the thank-you page", async () => {
   const context = await browser.newContext();
   const orders = await checkoutOpen(context);
   const page = await context.newPage();
@@ -99,12 +114,7 @@ test("landing page, checkout open: every Get started goes to /start, and the buy
   assert.equal(new URL(order.page).pathname, "/", "the purchase says it came from the landing page");
   assert.equal(order.visit, new URL(hrefs[0]).searchParams.get("client_reference_id"));
   assert.equal(order.utm.utm_source, "google");
-  // The thank-you page: the setup link, and the line saying it is emailed too
-  await page.waitForSelector('[data-state="paid"]:not([hidden])');
-  assert.equal(await page.getAttribute("[data-onboarding]", "href"), LINK);
-  const emailed = page.locator("[data-emailed]");
-  assert.ok(await emailed.isVisible());
-  assert.match(await emailed.innerText(), /This link is also on its way to tom@maplestreet\.com/);
+  await thankYouPage(page, "from the landing page");
   await context.close();
 });
 
@@ -163,7 +173,6 @@ test("Meta ads page, checkout open: 'Get started' goes to /start, which fills in
   assert.equal(order.utm.utm_source, "facebook");
   assert.equal(order.utm.fbclid, "fb.1.e2e");
   assert.equal(order.email, "tom@maplestreet.com");
-  await page.waitForSelector('[data-state="paid"]:not([hidden])');
-  assert.equal(await page.getAttribute("[data-onboarding]", "href"), LINK);
+  await thankYouPage(page, "from the Meta ads page");
   await context.close();
 });

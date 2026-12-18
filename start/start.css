@@ -40,9 +40,6 @@ fieldset.st-card > .st-legend{float:left}
 .st-pay[aria-busy="true"]{opacity:.75;pointer-events:none}
 .st-closed{display:grid;gap:14px}
 .st-closed p{margin:0}
-.st-next{display:grid;gap:14px;padding:22px;border-radius:var(--r-card);background:color-mix(in srgb,var(--c-accent) 10%,var(--c-surface));border:1.5px solid var(--c-accent)}
-.st-next h2{margin:0;font:700 22px/1.2 var(--f-display);color:var(--c-heading)}
-.st-next p{margin:0}
 .st-muted{color:var(--c-text-2);font-size:14.5px}
 .st-test{display:inline-flex;align-self:start;padding:4px 10px;border-radius:999px;background:var(--c-signal-100);color:var(--c-signal-800);font:600 13px/1.3 var(--f-text)}
 
@@ -77,8 +74,92 @@ fieldset.st-card > .st-legend{float:left}
 .legal-note{margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--c-text)}
 .legal-note a{color:var(--c-accent-text);text-decoration:underline;text-underline-offset:2px}
 
+/* ---------- The thank-you page (/start/welcome): "You're in.", Sam's welcome video, the setup-call calendar right under
+   it (nothing between them: the video's last frame points down at it), then what to have ready, what happens after the
+   call and the transcript. One column, the video and the calendar its full width. ---------- */
+.hdr .st-test{align-self:center;text-wrap:balance}
+.st-test[hidden]{display:none}
+.wl-head{margin-bottom:18px}
+
+/* The video, as the VSL plays on the Meta ads page: the rules for the frame, the poster, the player and "Tap for sound"
+   are copied from meta/src/styles/page.css, since /assets/vsl.js drives both. The 16:9 box is there before anything
+   loads, so nothing under it moves. */
+.vsl-frame{position:relative;aspect-ratio:16 / 9;border-radius:var(--r-card);overflow:hidden;background:var(--c-ink-950);box-shadow:0 0 0 1px var(--c-line),0 28px 56px -32px color-mix(in srgb,var(--c-ink-975) 60%,transparent)}
+.vsl-frame video,.vsl-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vsl-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vsl-frame .vsl-player{opacity:0;transition:opacity .35s var(--ease-out)}
+.vsl-frame.vsl-on .vsl-player{opacity:1}
+.vsl-sound{all:unset;box-sizing:border-box;position:absolute;inset:0;z-index:2;display:flex;align-items:flex-start;padding:16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vsl-sound[hidden]{display:none}
+.vsl-sound span{display:inline-flex;align-items:center;gap:10px;padding:7px 16px 7px 7px;border-radius:999px;background:color-mix(in srgb,#fff 94%,transparent);color:var(--c-ink-950);font:600 15px/1 var(--f-text);white-space:nowrap;box-shadow:0 14px 30px -14px color-mix(in srgb,var(--c-ink-975) 80%,transparent)}
+.vsl-sound i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--c-grad-forward);color:var(--c-on-accent)}
+.vsl-sound .ic{width:18px;height:18px;stroke-width:2}
+.vsl-sound:focus-visible span{outline:2px solid var(--c-focus);outline-offset:3px}
+
+/* The setup call: the open times in a card, a day, a time, then "Book my setup call" (owner, 2026-12-17). The day and
+   time choices are the checkout's option chips (.opt, above). Phone first: the days scroll sideways in one row, the
+   times fill the card's width. */
+.wl-cal{margin-top:14px}
+.wl-cal-box{border-radius:var(--r-card);overflow:hidden;background:var(--c-surface);border:1px solid var(--c-line);box-shadow:var(--shadow-soft)}
+.wl-pick,.wl-booked{display:grid;gap:16px;padding:22px 24px 24px;align-content:start}
+.wl-pick{min-height:420px}
+.wl-pick-head{display:grid;gap:4px}
+.wl-pick-head h2,.wl-booked h2{font:700 21px/1.2 var(--f-display);font-stretch:var(--f-stretch-sm,100%);color:var(--c-heading)}
+.wl-pick-sub,.wl-pick-wait{color:var(--c-text-2);font-size:15px}
+.wl-days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:thin}
+.wl-days .opt{flex:none;scroll-snap-align:start}
+.wl-days .opt span{flex-direction:column;justify-content:center;gap:2px;min-width:76px;min-height:60px;padding:0 12px}
+.wl-days small,.wl-times small{font:500 13px/1.2 var(--f-text);color:var(--c-text-2)}
+.wl-days b,.wl-times b{font-weight:600}
+.wl-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+.wl-times .opt span{width:100%;justify-content:center}
+.wl-go{display:grid;gap:12px;padding-top:16px;border-top:1px solid var(--c-line)}
+.wl-chosen{font-weight:600;color:var(--c-heading)}
+.wl-book{width:100%}
+.wl-book[aria-busy="true"]{opacity:.75;pointer-events:none}
+.wl-booked{justify-items:start}
+.wl-booked:focus{outline:none}
+.wl-booked-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--c-accent) 14%,transparent);color:var(--c-accent-text)}
+.wl-booked-ic .ic{width:24px;height:24px;stroke-width:2.4}
+.wl-booked-when{font:600 18px/1.35 var(--f-text);color:var(--c-heading)}
+/* Only when the page cannot book itself: GoHighLevel's booking page in the card (it draws on white in both themes) */
+.wl-cal-box.wl-widget{background:#fff}
+/* The frame's height: reserved close to the calendar's own, so the page barely moves when the calendar reports its real
+   height (welcome.mjs sets it then). Without that report it stays this tall and scrolls inside. */
+.wl-cal-box{--cal-h:843px}   /* the real calendar's first step on a PC (it reports 843 px) */
+.wl-cal-frame{display:block;width:100%;height:var(--cal-h);border:0}
+
+/* Under the calendar: short, quieter than it */
+.wl-more{display:grid;gap:14px;margin-top:32px}
+.wl-card{display:grid;gap:12px;align-content:start;padding:20px 22px;border-radius:var(--r-card);background:var(--c-surface);border:1px solid var(--c-line)}
+.wl-card h2{font:700 19px/1.25 var(--f-display);font-stretch:var(--f-stretch-sm,100%);color:var(--c-heading)}
+.wl-list{display:grid;gap:10px}
+.wl-list li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;font-size:16px;line-height:1.45;color:var(--c-text)}
+.wl-list .ic{width:20px;height:20px;margin-top:2px;color:var(--c-accent-text);stroke-width:2.2}
+.wl-steps{counter-reset:wl-step}
+.wl-steps li::before{counter-increment:wl-step;content:counter(wl-step);display:grid;place-items:center;width:22px;height:22px;margin-top:1px;border-radius:50%;background:color-mix(in srgb,var(--c-accent) 14%,transparent);color:var(--c-accent-text);font:700 12.5px/1 var(--f-text)}
+.wl-q{color:var(--c-text);font-size:16px}
+.wl-q a{color:var(--c-accent-text);font-weight:600}
+
+/* The transcript: closed until asked for */
+.wl-tx{margin-top:24px;border-top:1px solid var(--c-line);border-bottom:1px solid var(--c-line)}
+.wl-tx summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;cursor:pointer;list-style:none;font:600 16px/1.3 var(--f-text);color:var(--c-heading)}
+.wl-tx summary::-webkit-details-marker{display:none}
+.wl-tx summary .ic{width:20px;height:20px;transition:transform var(--t-ui) var(--ease-out)}
+.wl-tx[open] summary .ic{transform:rotate(180deg)}
+.wl-tx-body{display:grid;gap:12px;max-width:65ch;padding:0 0 20px;font-size:16px;line-height:1.6;color:var(--c-text)}
+@media (prefers-reduced-motion:reduce){
+  .vsl-frame .vsl-player,.wl-tx summary .ic{transition:none}
+}
+@media (min-width:720px){
+  .wl-more{grid-template-columns:1fr 1fr}
+  .wl-q{grid-column:1 / -1}
+}
+
 @media (min-width:600px){
   .st-main{padding:48px 0 96px}
+  .wl-book{width:auto;justify-self:start}
+  .wl-main{padding-top:36px}
   .st-card{padding:30px}
   .form .row{grid-template-columns:1fr 1fr}
   .st-pay{width:auto;justify-self:start}
@@ -94,4 +175,14 @@ fieldset.st-card > .st-legend{float:left}
   .consent{grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;font-size:15.5px}
   .consent input{width:32px;height:32px;margin:0}
   .st-pay{min-height:56px}
+  /* The thank-you page: the video and the calendar edge to edge of the column, "Tap for sound" sized for a thumb */
+  .vsl-frame,.wl-cal-box{border-radius:16px}
+  .wl-cal-box{--cal-h:793px}   /* its first step on a phone (793 px) */
+  .vsl-sound{padding:10px}
+  .vsl-sound span{gap:8px;min-height:44px;box-sizing:border-box;padding:6px 14px 6px 6px;font-size:14.5px}
+  .wl-card{padding:18px}
+  .wl-pick,.wl-booked{padding:18px}
+  .wl-times{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wl-times .opt span{padding:0 6px;font-size:15px}
+  .hdr .st-test{padding:3px 9px;font-size:12px}
 }

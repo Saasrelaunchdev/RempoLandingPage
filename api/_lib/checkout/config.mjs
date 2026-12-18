@@ -13,7 +13,7 @@
 // Stripe sales on the same account (a Payment Link, an invoice) never reach GoHighLevel as a Rempo purchase.
 export const SOURCE = "rempo.io/start";
 
-// What a monthly plan's onboarding asks of the buyer: the thank-you page's words (start/welcome/index.html)
+// What a monthly plan's onboarding asks of the buyer, in the onboarding email (api/_lib/checkout/onboarding.mjs)
 const SETUP_FOUR_THINGS = "Our team needs four things from you, once: your job software connected, Google profile access, one team photo, and your texting details.";
 
 export const PLANS = {
@@ -24,8 +24,7 @@ export const PLANS = {
     blurb: "Our team runs your Google reviews for you. You give us access once, then we run it.",
     includes: ["Every completed job asked, with your team's photo", "One reminder, then we stop", "A reply written for each review",
       "A monthly report, sent to you", "Setup done by our team"],
-    // What the onboarding asks of the buyer, in the onboarding email (api/_lib/checkout/onboarding.mjs). The thank-you
-    // page's words.
+    // What the onboarding asks of the buyer, in the onboarding email (api/_lib/checkout/onboarding.mjs)
     setupAsk: SETUP_FOUR_THINGS,
     mode: "subscription",
     prices: { monthly: "rempo_dfy_monthly", annual: "rempo_dfy_annual", setup: "rempo_dfy_setup" },
@@ -66,9 +65,20 @@ export const SETTINGS = {
   // Until the business and its attorney settle the terms, no guarantee is shown anywhere.
   guarantee: null,
   supportEmail: "support@rempo.io", // the same mailbox as legal-src/settings.mjs (emails.support)
-  // The buyer's details added to the onboarding link on the thank-you page, so the GoHighLevel form opens filled in:
+  // The buyer's details added to the onboarding link in the onboarding email, so the GoHighLevel form opens filled in:
   // query parameter -> detail. GoHighLevel's standard contact fields; checked against the form once its link is in.
-  onboardingPrefill: { first_name: "firstName", email: "email", phone: "phone", company_name: "business" }
+  onboardingPrefill: { first_name: "firstName", email: "email", phone: "phone", company_name: "business" },
+  // The setup call, booked on the thank-you page (owner, 2026-12-17): the founder's GoHighLevel calendar "Launch Call –
+  // Onboarding" in the "Rempo" sub-account. The page shows its open times and books the chosen one for the buyer's
+  // contact (api/setup-call.mjs). widget: the same calendar's booking page on the branded domain, which the page shows
+  // instead only when it cannot book itself (opened without a purchase, or GoHighLevel not reachable with GHL_TOKEN).
+  // GHL_SETUP_CALENDAR_ID in Vercel overrides the id.
+  setupCall: {
+    calendarId: "Yo2islxRaK5uA9ip2EiI",
+    widget: "https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI",
+    minutes: 30,
+    daysAhead: 30          // how far ahead the page asks for open times (GoHighLevel answers at most 31 days at a time)
+  }
 };
 
 // Every lookup key the catalog reads from Stripe
@@ -81,5 +91,10 @@ export function lookupKeys() {
   return [...new Set(keys)];
 }
 
-// Checkout with a live key stays closed until CHECKOUT_OPEN=true is set in Vercel. With a test key it always works.
+// Checkout with a live key stays closed until CHECKOUT_OPEN=true is set in Vercel. With a test key it works on previews
+// and locally, so the whole path can be tried with Stripe's test cards; on the production site (rempo.io) it too waits
+// for CHECKOUT_OPEN=true, so a test key left on Production never opens a test checkout to real visitors.
 export const checkoutOpenFlag = () => /^(1|true|yes|on)$/i.test(String(process.env.CHECKOUT_OPEN || "").trim());
+export const isProductionSite = () => String(process.env.VERCEL_ENV || "").trim() === "production";
+// Whether checkout opens, for a Stripe config from stripeConfig()
+export const checkoutIsOpen = (cfg) => Boolean(cfg && cfg.ok) && (checkoutOpenFlag() || (cfg.mode === "test" && !isProductionSite()));

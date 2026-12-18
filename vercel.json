@@ -7,7 +7,8 @@
     "api/proof.mjs": { "maxDuration": 15 },
     "api/case-study.mjs": { "maxDuration": 15 },
     "api/checkout.mjs": { "maxDuration": 30 },
-    "api/stripe-webhook.mjs": { "maxDuration": 30 }
+    "api/stripe-webhook.mjs": { "maxDuration": 30 },
+    "api/setup-call.mjs": { "maxDuration": 30 }
   },
   "redirects": [
     { "source": "/meta/:path*", "destination": "/", "permanent": false },
@@ -83,7 +84,7 @@
       ]
     },
     {
-      "source": "/api/(checkout|stripe-webhook)",
+      "source": "/api/(checkout|stripe-webhook|setup-call)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ]

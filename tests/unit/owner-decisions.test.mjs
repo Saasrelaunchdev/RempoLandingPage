@@ -73,7 +73,7 @@ test("every page area keeps its route and function in vercel.json (merging must 
   assert.ok(existsSync(ROOT + "customers/index.html"), "customers/ (the Meta ads page) is missing");
 });
 
-test("2026-11-10: the self-serve checkout at /start hands every buyer to GoHighLevel, with the onboarding link at once", () => {
+test("2026-11-10: the self-serve checkout at /start hands every buyer to GoHighLevel (since 2026-12-12, at the owner's request, the thank-you page books the setup call instead of showing the onboarding link)", () => {
   for (const p of ["start/index.html", "start/welcome/index.html", "start/start.css", "start/start.mjs", "start/welcome.mjs", "api/checkout.mjs",
     "api/stripe-webhook.mjs", "checkout/checkout.sql", "checkout/README.md"]) {
     assert.ok(existsSync(ROOT + p), `${p} is missing`);
@@ -89,7 +89,8 @@ test("2026-11-10: the self-serve checkout at /start hands every buyer to GoHighL
   has(page, /name="consentEmail"/, "start/index.html: the email consent box is gone");
   has(page, /name="consentPhone"/, "start/index.html: the text consent box is gone");
   has(read("start/start.css"), /max-width:\s*599px/, "start/start.css: the phone layout rules are gone");
-  has(read("start/welcome/index.html"), /data-onboarding/, "the thank-you page no longer shows the onboarding link");
+  // The thank-you page showed the onboarding link here until 2026-12-12; the owner had it book the setup call instead
+  // (its own test below). The onboarding email still sends the link (2026-12-01).
   const hook = read("api/stripe-webhook.mjs");
   has(hook, /verifySignature\(/, "api/stripe-webhook.mjs no longer checks Stripe's signature");
   has(hook, /handOffPurchase\(/, "api/stripe-webhook.mjs no longer hands the buyer to GoHighLevel");
@@ -110,7 +111,7 @@ test("2026-12-01: every paid buyer is emailed their setup link by the site, and 
   has(mail, /"idempotency-key": `onboarding-\$\{p\.sessionId\}`/, "the onboarding email lost its once-per-purchase key");
   has(mail, /Start my setup/, "the onboarding email lost its Start my setup button");
   has(read("checkout/checkout.sql"), /onboarding_email_at/, "checkout/checkout.sql no longer remembers that the buyer was emailed");
-  has(read("start/welcome/index.html"), /data-emailed/, "the thank-you page no longer says the setup link is emailed too");
+  // The thank-you page said the link was emailed too until 2026-12-12, when the owner had it book the setup call instead
   // Both pages: Get started goes to /start by itself once the checkout is open, the call form (or no link) until then
   const landing = read("index.html");
   has(landing, /"checkoutUrl":"\/start","checkoutCheck":"\/api\/checkout"/, "index.html: Get started no longer goes to /start once the checkout is open");
@@ -293,4 +294,78 @@ test("2026-12-05: the ICP is home services, forked from HVAC and plumbing, on th
     }
   }
   has(read("legal/privacy/index.html"), /home-service companies/, "legal/privacy: the privacy policy no longer describes Rempo's customers as home-service companies");
+});
+
+test("2026-12-12: the thank-you page books the setup call: \"You're in.\", Sam's welcome video, the calendar right under it, nothing about the buyer", () => {
+  const page = read("start/welcome/index.html");
+  has(page, /<title>You're in · Rempo<\/title>/, "start/welcome/index.html: the title is no longer \"You're in · Rempo\"");
+  has(page, /<meta name="robots" content="noindex, nofollow">/, "start/welcome/index.html: the page can be indexed");
+  const header = (page.match(/<header class="hdr"[\s\S]*?<\/header>/) || [""])[0];
+  hasNot(header, /<a /, "start/welcome/index.html: the header has a link again, but nothing on the page may lead away from the calendar");
+  const main = (page.match(/<main[\s\S]*?<\/main>/) || [""])[0];
+  has(main, /<h1 class="st-h1">You're in\.<\/h1>/, "start/welcome/index.html: the heading is no longer \"You're in.\"");
+  // The video, then the calendar, with nothing between them: the video's last frame says "Pick a time below" and points down
+  has(main, /<div class="vsl-frame wl-video" id="welcome-video" [^>]*data-vsl-title="Welcome to Rempo: your next step">[^]*?<\/div>\s*(?:<!--[^]*?-->\s*)*<section class="wl-cal" id="setup-call"/,
+    "start/welcome/index.html: the setup-call calendar is no longer directly under Sam's welcome video");
+  has(main, /<img class="vsl-poster" src="\/media\/welcome\/rempo-welcome-poster-1280\.webp"[^>]*fetchpriority="high"/, "start/welcome/index.html: the poster (Sam smiling, no text) is gone");
+  for (const w of [640, 800, 960, 1280, 1920]) assert.ok(existsSync(`${ROOT}media/welcome/rempo-welcome-poster-${w}.webp`), `media/welcome/rempo-welcome-poster-${w}.webp is missing`);
+  has(main, /<section class="wl-cal" id="setup-call"[^]*?data-book>Book my setup call<\/button>/, "start/welcome/index.html: the setup call's booking (since 2026-12-17, pick a time and confirm) is gone");
+  // Under the calendar: the three facts the owner approved, not the monthly report
+  for (const line of ["You approve the wording before any customer hears from us.", "Emails start once your software is connected.",
+    "Texts follow once carrier registration clears, usually about a week."]) {
+    assert.ok(main.includes(line), `start/welcome/index.html: "${line}" is gone`);
+  }
+  hasNot(main.replace(/<!--[^]*?-->/g, ""), /monthly report/i, "start/welcome/index.html: the monthly report is on the page, but the owner left it out (only Done For You lists it)");
+  has(main, /<details class="wl-tx">\s*<summary><span>Read the transcript<\/span>/, "start/welcome/index.html: the transcript is gone");
+  has(page, /<a href="\/legal\/privacy-choices#choices">Cookie settings<\/a>/, "start/welcome/index.html: the footer lost Cookie settings");
+  // Nothing about the buyer, and no second action
+  hasNot(page, /data-onboarding|data-emailed|data-email|data-first|data-plan|Start my setup/,
+    "start/welcome/index.html: the onboarding link or the buyer's details are back, but the owner had the page book the setup call (2026-12-12)");
+  const js = read("start/welcome.mjs");
+  has(js, /export const VIDEO_PLAYBACK_ID = "[A-Za-z0-9]*";/, "start/welcome.mjs: the video's playback ID is no longer one constant");
+  has(js, /src: "\/assets\/vsl\.js"/, "start/welcome.mjs no longer plays the video through the VSL's player (assets/vsl.js)");
+  has(js, /history\.replaceState\(/, "start/welcome.mjs no longer takes the session id out of the address");
+  // Since 2026-12-17 (the owner's request) the calendar's form opens filled in with the four checkout details: see that
+  // test. The page itself still shows nothing about the buyer, and no onboarding link reaches it.
+  hasNot(js, /onboardingUrl|textContent = [^;]*details|innerHTML/, "start/welcome.mjs shows the buyer's details, or the onboarding link, on the page");
+  hasNot(read("api/checkout.mjs"), /onboardingUrl/, "api/checkout.mjs gives the thank-you page the onboarding link again");
+});
+
+test("2026-12-17: the setup-call calendar is the owner's GoHighLevel calendar; its booking page (the fallback) without form_embed.js, its form filled in by message", () => {
+  const page = read("start/welcome/index.html");
+  const markup = page.replace(/<!--[^]*?-->/g, "");
+  // Since the owner's later choice of the same day (pick a time and confirm, its own test below) GoHighLevel's booking
+  // page is the fallback, put in by the script, no longer in the page's HTML
+  has(read("start/welcome.mjs"), /export const SETUP_WIDGET = "https:\/\/link\.remposystem\.com\/widget\/booking\/Yo2islxRaK5uA9ip2EiI";/,
+    "start/welcome.mjs: the owner's setup-call calendar (Launch Call – Onboarding) is gone or changed");
+  has(read("api/_lib/checkout/config.mjs"), /calendarId: "Yo2islxRaK5uA9ip2EiI",/, "api/_lib/checkout/config.mjs: the setup call's calendar changed");
+  hasNot(markup, /form_embed\.js|<script[^>]+(remposystem|msgsndr|leadconnectorhq)/, "start/welcome/index.html loads GoHighLevel's script into the page");
+  hasNot(markup, /data-calendar-pending|support@rempo\.io<\/a>\.<\/p>\s*<\/div>\s*<\/section>/, "start/welcome/index.html: a stand-in or an email takes the calendar's place again");
+  const js = read("start/welcome.mjs");
+  has(js, /:8:false:false:32:true:true:null:offset:null:null:0`/, "start/welcome.mjs no longer sizes the calendar with its own resize messages");
+  // The buyer's details: only to the calendar's own origin, by message, never in an address
+  has(js, /postMessage\(\["query-params", \{ \.\.\.details \}, location\.origin \+ location\.pathname, "", frame\.id,[^)]*\], origin\)/,
+    "start/welcome.mjs no longer hands the buyer's details to the calendar, by message to its origin only");
+  has(js, /const FORM_KEYS = \{ firstName: "first_name", email: "email", phone: "phone", business: "single_line_8nx9" \};/,
+    "start/welcome.mjs: the calendar form's four fields changed");
+  hasNot(js, /\.src = |searchParams\.set\(/, "start/welcome.mjs changes an address (the calendar's or the page's) with the buyer's details");
+  const api = read("api/checkout.mjs");
+  has(api, /const prefill = s\.status === "complete" \? \{/, "api/checkout.mjs gives the details for checkouts the buyer did not finish");
+});
+
+test("2026-12-17: the setup call is booked on the page by picking a time and confirming, with no form to fill in again", () => {
+  const markup = read("start/welcome/index.html").replace(/<!--[^]*?-->/g, "");
+  has(markup, /<section class="wl-cal" id="setup-call"[^]*?<h2 id="cal-h">Pick a time for your setup call<\/h2>[^]*?data-days[^]*?data-times[^]*?<button class="btn btn-primary wl-book" type="button" data-book>Book my setup call<\/button>/,
+    "start/welcome/index.html: the time picker (a day, a time, Book my setup call) is gone");
+  hasNot(markup, /<iframe|<form|<input/, "start/welcome/index.html: a form or a frame is back in the setup call's place");
+  const js = read("start/welcome.mjs");
+  has(js, /fetch\("\/api\/setup-call", \{ method: "POST"/, "start/welcome.mjs no longer books the chosen time itself");
+  has(js, /body: JSON\.stringify\(\{ sessionId: SESSION, startTime: picked\.value \}\)/, "start/welcome.mjs sends more than the checkout and the time");
+  const fns = Object.keys(JSON.parse(read("vercel.json")).functions || {});
+  assert.ok(fns.includes("api/setup-call.mjs"), "vercel.json: the function api/setup-call.mjs is gone");
+  const api = read("api/setup-call.mjs");
+  has(api, /const already = await bookedCall\(ghl, contact\.id\);\s*if \(already\)/, "api/setup-call.mjs books a second call for the same buyer");
+  has(api, /if \(s\.status !== "complete"\) return send\(res, 403/, "api/setup-call.mjs books for a checkout that was not finished");
+  has(api, /if \(m\.source !== SOURCE\)/, "api/setup-call.mjs books for other sales on the Stripe account");
+  hasNot(api, /send\(res, 200, \{[^}]*(email|phone|firstName|business|contact)/, "api/setup-call.mjs answers with the buyer's details");
 });

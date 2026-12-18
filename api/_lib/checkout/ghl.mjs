@@ -41,13 +41,16 @@ export function ghlNotConnected(cfg) {
   return `GoHighLevel is not connected: this deployment cannot see ${missing}. Set ${missing.includes(" and ") ? "them" : "it"} in Vercel, then redeploy`;
 }
 
-async function call(cfg, method, path, body, timeoutMs = 8000) {
+// One call to GoHighLevel's API: { status, data }. version: the API version the endpoint wants (contacts 2021-07-28,
+// calendars 2021-04-15). Shared with the setup call's booking (setup-call.mjs).
+export async function ghlCall(cfg, method, path, body, timeoutMs = 8000, version = VERSION) { return call(cfg, method, path, body, timeoutMs, version); }
+async function call(cfg, method, path, body, timeoutMs = 8000, version = VERSION) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(`${API}${path}`, {
       method,
-      headers: { authorization: `Bearer ${cfg.token}`, version: VERSION, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+      headers: { authorization: `Bearer ${cfg.token}`, version, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: ctrl.signal
     });
@@ -60,7 +63,7 @@ async function call(cfg, method, path, body, timeoutMs = 8000) {
   }
 }
 const ok2 = (r) => r.status >= 200 && r.status < 300;
-function failed(what, r) {
+export function failed(what, r) {
   const said = r.data && typeof r.data === "object" ? r.data.message || r.data.error : typeof r.data === "string" ? r.data : "";
   const hint = r.status === 401 || r.status === 403 ? " (the token was refused: check GHL_TOKEN, its access to contacts, and GHL_LOCATION_ID)" : r.status === 429 ? " (rate limited)" : "";
   return new Error(`GoHighLevel ${what} answered HTTP ${r.status}${hint}${said ? `: ${String(Array.isArray(said) ? said.join(", ") : said).slice(0, 200)}` : ""}`);

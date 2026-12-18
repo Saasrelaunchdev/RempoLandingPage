@@ -276,21 +276,25 @@ const SESSION = (over = {}) => ({ id: "cs_test_a1PaidSession0001", object: "chec
   line_items: { data: [{ price: { lookup_key: "rempo_dfy_monthly" } }, { price: { lookup_key: "rempo_dfy_setup" } }, { price: { lookup_key: "rempo_gbp_tuneup" } }] },
   ...over });
 
-test("GET /api/checkout?session_id: the thank-you page gets the onboarding link, filled in", async () => {
+// The thank-you page books the setup call (owner, 2026-12-12). Its calendar's form opens filled in with what the buyer
+// gave at checkout (owner, 2026-12-17), so the answer carries those four details for a finished checkout, and nothing
+// else about the buyer: anyone holding the page's address could read it. The onboarding link goes by email only (the
+// email's test below checks it, filled in).
+test("GET /api/checkout?session_id: the thank-you page learns whether the payment went through, and the calendar form's four details", async () => {
   env();
   stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION() })]]);
   const r = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
-  assert.equal(r.data.paid, true);
-  assert.equal(r.data.firstName, "Tom");
-  assert.equal(r.data.plan, "Done For You");
-  const u = new URL(r.data.onboardingUrl);
-  assert.equal(u.origin + u.pathname, "https://link.example.com/onboarding");
-  assert.equal(u.searchParams.get("src"), "rempo", "the founder's own parameters are kept");
-  assert.equal(u.searchParams.get("first_name"), "Tom");
-  assert.equal(u.searchParams.get("email"), "tom@maplestreet.com");
-  assert.equal(u.searchParams.get("phone"), "+15125550134");
-  assert.equal(u.searchParams.get("company_name"), "Maple Street Plumbing");
-  assert.equal(r.headers["cache-control"], "no-store");
+  assert.deepEqual(r.data, { paid: true, processing: false, expired: false, test: true, support: "support@rempo.io",
+    prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" } });
+  assert.doesNotMatch(JSON.stringify(r.data), /onboarding|facebook|handle|Tom Maple|v_abc/i, "no link, no answers, no campaign, no other detail");
+  // A checkout the buyer did not finish: no details
+  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION({ status: "expired", payment_status: "unpaid" }) })]]);
+  const expired = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
+  assert.equal(expired.data.expired, true);
+  assert.equal(expired.data.prefill, undefined, "an unfinished checkout gives no details");
+  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION() })]]);
+  const again = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
+  assert.equal(again.headers["cache-control"], "no-store");
   stub([[at("api.stripe.com", /\/v1\/checkout\/sessions\//), () => ({ body: SESSION({ metadata: { source: "someone-else" } }) })]]);
   assert.equal((await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }))).status, 404, "only this site's sessions");
   assert.equal((await call(req({ url: "/api/checkout?session_id=../../x" }))).status, 400);
@@ -583,16 +587,17 @@ test("the onboarding email: each plan's setup ask, live mode without the test ba
   }
 });
 
-test("GET /api/checkout?session_id tells the thank-you page whether the link is emailed too", async () => {
+test("GET /api/checkout?session_id tells the thank-you page a payment that is still clearing (a bank debit), and live from test", async () => {
   env();
-  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION() })]]);
-  assert.equal((await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }))).data.emailed, true);
-  env({ ONBOARDING_EMAIL: "off" });
-  assert.equal((await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }))).data.emailed, false);
-  env({ ONBOARDING_URL: undefined });
-  const r = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
-  assert.equal(r.data.onboardingUrl, null);
-  assert.equal(r.data.emailed, false);
+  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION({ payment_status: "unpaid" }) })]]);
+  let r = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
+  assert.equal(r.data.paid, false);
+  assert.equal(r.data.processing, true);
+  assert.equal(r.data.prefill.email, "tom@maplestreet.com", "the buyer finished checkout: the calendar's form is filled in while the payment clears");
+  stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_live_a1PaidSession0001"), () => ({ body: SESSION({ id: "cs_live_a1PaidSession0001", livemode: true }) })]]);
+  r = await call(req({ url: "/api/checkout?session_id=cs_live_a1PaidSession0001" }));
+  assert.equal(r.data.paid, true);
+  assert.equal(r.data.test, false);
 });
 
 test("only this site's checkouts count; a live event on a test key is refused", async () => {
@@ -627,4 +632,46 @@ test("an abandoned checkout is followed up only with consent, with Stripe's reco
   r = await webhook(signedRequest(expired(true)));
   assert.equal((await r.json()).why, "paid in another checkout");
   assert.ok(!calls.some((c) => c.url.host === "services.leadconnectorhq.com"));
+});
+
+// The thank-you page's words, every one a visitor can read (the transcript too), against the GTM's claim rules: no
+// review counts, ratings or rankings, no guarantee, no "automatic" or "instant", no job software named, no price or
+// terms, no em dashes (meta/rules/copy-rules.json, through the Meta pages' linter)
+test("the thank-you page's words follow the claim rules", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { lint } = await import("../../meta/tools/copy-lint.mjs");
+  const rules = JSON.parse(readFileSync(new URL("../../meta/rules/copy-rules.json", import.meta.url), "utf8"));
+  const html = readFileSync(new URL("../../start/welcome/index.html", import.meta.url), "utf8");
+  const text = (s) => s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ").trim();
+  const body = html.replace(/<!--[^]*?-->/g, "").replace(/<(script|style|svg)\b[^]*?<\/\1>/g, "");
+  const strings = [{ key: "welcome.h1", text: text((/<h1[^>]*>([^]*?)<\/h1>/.exec(body) || [])[1] || "") }];
+  for (const m of body.matchAll(/<(p|li|h2|summary|span|a|dd|dt)\b[^>]*>([^]*?)<\/\1>/g)) {
+    const t = text(m[2]);
+    if (t) strings.push({ key: `welcome.${m[1]}`, text: t });
+  }
+  assert.ok(strings.some((s) => s.text.startsWith("Hey, it's Sam.")), "the transcript was not read");
+  const { errors } = lint(strings, rules);
+  assert.deepEqual(errors, []);
+  assert.equal(strings[0].text, "You're in.");
+});
+
+// A test key opens the checkout on previews, never by itself on the production site: a test key left on Production would
+// otherwise send real visitors into a test checkout, where real cards fail
+test("a test key opens the checkout on a preview, but not on the production site until CHECKOUT_OPEN=true", async () => {
+  env({ VERCEL_ENV: "preview" });
+  stub([stripePrices]);
+  assert.equal((await call(req())).data.open, true, "a preview with a test key is open, for testing");
+  env({ VERCEL_ENV: "production" });
+  stub([stripePrices]);
+  let r = await call(req());
+  assert.equal(r.data.open, false);
+  assert.equal(r.data.reason, "closed");
+  r = await call(post(BUYER));
+  assert.equal(r.status, 503, "no session opens either");
+  stub([stripePrices, [() => true, () => ({ status: 401, body: {} })]]);
+  const health = await call(req({ url: "/api/checkout?health=1" }));
+  assert.match(health.data.stripe.closed, /Test key on the production site: checkout stays closed/);
+  env({ VERCEL_ENV: "production", CHECKOUT_OPEN: "true" });
+  stub([stripePrices]);
+  assert.equal((await call(req())).data.open, true, "the owner can still open it on purpose");
 });
