@@ -17,7 +17,7 @@ ok("the linter reads the page, the variants, the survey and the emails", ["copy.
 const one = (text, key = "copy.test") => lint([{ key, text }], rules);
 ok("catches a promise of reviews", one("Get more reviews every month.").errors.length > 0);
 ok("catches a ranking promise", one("Rank higher on Google in 30 days.").errors.length > 0);
-ok("catches a price while the offer is undecided", one("Only $297 a month.").errors.length > 0);
+ok("catches a price outside the decided offer line", one("Only $149 a month.").errors.length > 0);
 ok("catches 'automatically'", one("Requests go out automatically.").errors.length > 0);
 ok("catches a named job software as supported", one("Rempo works with Jobber.").errors.length > 0);
 ok("catches an em dash", one("Fast \u2014 and simple.").errors.length > 0);

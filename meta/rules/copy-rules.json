@@ -64,7 +64,7 @@
     {
       "id": "offer",
       "re": "\\$\\s?\\d|month to month|money back|free trial|start free",
-      "msg": "The Run 2 offer is PLANNED: no prices or terms on the page"
+      "msg": "Prices only in the decided words (owner, 2026-12-18, the VSL's prices): site.offer.line and the checkout, never in other copy"
     },
     {
       "id": "works-with",

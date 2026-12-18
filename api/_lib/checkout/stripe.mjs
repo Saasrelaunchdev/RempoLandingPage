@@ -8,8 +8,8 @@
 //   STRIPE_API_VERSION     optional: pins the API version of every call; without it, the account's default is used
 //   STRIPE_AUTOMATIC_TAX   optional: true adds sales tax at checkout with Stripe Tax (set Stripe Tax up in Stripe first)
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { PLANS, SETTINGS, SOURCE, lookupKeys } from "./config.mjs";
-import { renewalText } from "../../../assets/checkout-shared.mjs";
+import { PLANS, PRICING, SETTINGS, SOURCE, lookupKeys } from "./config.mjs";
+import { renewalText, setupWaived } from "../../../assets/checkout-shared.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
 const API = "https://api.stripe.com";
@@ -105,6 +105,11 @@ export function buildCatalog(byKey) {
       if (!KIND[slot](p)) { problems.push(`${key}: should be ${WANT[slot]}`); continue; }
       if (!Number.isInteger(p.unit_amount) || p.billing_scheme === "tiered") { problems.push(`${key}: needs a fixed amount per unit`); continue; }
       if (plan.currency && p.currency !== plan.currency) { problems.push(`${key}: its currency differs from the plan's other prices`); continue; }
+      // The decided prices stay (owner, 2026-12-18): a price that differs from PRICING is never charged
+      if (PRICING[key] !== undefined && (p.unit_amount !== PRICING[key] || p.currency !== "usd")) {
+        problems.push(`${key}: is ${p.unit_amount / 100} ${String(p.currency).toUpperCase()} in Stripe, the decided price is ${PRICING[key] / 100} USD (PRICING in api/_lib/checkout/config.mjs); left out until they match`);
+        continue;
+      }
       plan.currency = p.currency;
       plan[slot] = priceOf(p);
     }
@@ -138,7 +143,7 @@ export function publicPlan(plan) {
   return out;
 }
 
-/* ---------- The Checkout Session: the plan, the setup fee unless annual, the optional add-on, the renewal terms by the
+/* ---------- The Checkout Session: the plan, the setup fee unless waived (online, it always is), the optional add-on, the renewal terms by the
    button, the Terms of Service box, a one-hour life with a recovery link, and the buyer's answers as metadata ---------- */
 const META_KEYS = ["first_name", "business", "phone", "runs", "software", "visit", "lead_id", "consent_email", "consent_phone", "notice_version", "page",
   "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"];
@@ -151,7 +156,7 @@ export function sessionParams({ plan, billing, profiles, buyer, visit, leadId, o
   } else {
     const rec = billing === "annual" ? plan.annual : plan.monthly;
     items.push({ price: rec.id, quantity: n });
-    if (plan.setup && !(billing === "annual" && settings.setupWaivedOnAnnual)) items.push({ price: plan.setup.id, quantity: settings.setupPerProfile ? n : 1 });
+    if (plan.setup && !setupWaived(billing, settings)) items.push({ price: plan.setup.id, quantity: settings.setupPerProfile ? n : 1 });
   }
   const raw = {
     source: SOURCE, plan: plan.id, billing: plan.mode === "payment" ? "once" : billing, profiles: String(n),

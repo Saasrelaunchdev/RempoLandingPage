@@ -13,7 +13,7 @@ Before you pay, checkout shows the full price: the recurring fee for each locati
 
 ## 2. When you are charged {#when}
 
-You pay the setup fee and your first billing period at checkout. After that, your plan renews automatically and is charged on the same day each month (or year, for annual plans) until you cancel. By subscribing, you authorize these recurring charges to the payment method you gave us.
+You pay your first billing period, and any setup fee your order shows, at checkout. After that, your plan renews automatically and is charged on the same day each month (or year, for annual plans) until you cancel. By subscribing, you authorize these recurring charges to the payment method you gave us.
 
 **Annual plans:** we email a reminder between 15 and 45 days before each renewal, with the renewal date, the amount, and how to cancel.
 

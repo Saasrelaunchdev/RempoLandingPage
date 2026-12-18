@@ -42,7 +42,7 @@ buyers to `/start`. A preview deployment with a test key is open, so its pages s
 | The onboarding email: subject, words, the Start my setup button, what each plan's setup asks for | `api/_lib/checkout/onboarding.mjs`, `PLANS[...].setupAsk` | Written, in the thank-you page's words |
 | Which page a buyer came from | GoHighLevel tags `rempo-from-landing-page`, `rempo-from-meta-page`; the order note; the team's notice; `purchases.metadata` | Recorded for every purchase |
 | The renewal terms by the pay button and in Stripe's checkout | `assets/checkout-shared.mjs` | Built from the prices in Stripe |
-| Setup fee and tune-up: once per order, setup waived on yearly plans | `SETTINGS` in `api/_lib/checkout/config.mjs` | As in the go-to-market offer |
+| The prices: decided (owner, 2026-12-18), the ones Sam states in the VSL: Done For You $149 a month per Google profile, or $1,490 a year (10 months' price for 12); the one-time $297 setup fee, waived for every signup on the page (shown crossed out at `/start`); the tune-up once per order | `PRICING` and `SETTINGS` in `api/_lib/checkout/config.mjs` | Decided. The checkout leaves out any Stripe price that differs from `PRICING` and names it in `/api/checkout?health=1`; a new price needs the owner's word first |
 | The details that fill the onboarding link | `SETTINGS.onboardingPrefill` | GoHighLevel's standard fields; checked against the form once its link is in |
 | GoHighLevel tag names | `GHL_PAID_TAG`, `GHL_ABANDONED_TAG` (optional) | `rempo-paid`, `rempo-checkout-abandoned` |
 | Stripe lookup keys | `PLANS[...].prices` | Fixed (table under "Stripe") |
@@ -55,8 +55,8 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Item | Where the answer goes |
 |---|---|
 | Plans to sell online | Stripe: prices are created only for those plans (a plan with no prices is not on sale) |
-| Done For You: monthly, yearly and setup prices; the tune-up add-on | Stripe prices with the lookup keys `rempo_dfy_monthly`, `rempo_dfy_annual`, `rempo_dfy_setup`, `rempo_gbp_tuneup` |
-| Engine software prices (only if sold online) | Stripe prices: `rempo_engine_*`. The 7-Day Jumpstart is not sold online (owner, 2026-12-12): create no `rempo_jumpstart` price, so its buyers go to the call. The thank-you page is made for the monthly plans' setup call |
+| Done For You: $149 monthly per Google profile, $1,490 yearly, the $297 setup fee (decided, above); the tune-up add-on's price | Stripe prices with the lookup keys `rempo_dfy_monthly`, `rempo_dfy_annual`, `rempo_dfy_setup`, `rempo_gbp_tuneup` |
+| The Jumpstart | Engine software is no longer sold (owner, 2026-12-18): Done For You is the one monthly plan. The Jumpstart ($197 once, two weeks on the Google profile) is not sold online (owner, 2026-12-12): create no `rempo_jumpstart` price, so its buyers go to the call. The thank-you page is made for the monthly plan's setup call |
 | Sam's welcome video: the Mux playback ID | `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` (until then the thank-you page shows the poster and no player) |
 | The setup-call calendar | Done (2026-12-17): "Launch Call – Onboarding", 30 minutes, booked on the page by picking a time (`api/setup-call.mjs`). Needs calendar access on `GHL_TOKEN` (below). Still on the owner's side in GoHighLevel, for the fallback booking page: the consent texts' template blanks and the form's Privacy Policy and Terms links, which point to example.com |
 | Guarantee | `SETTINGS.guarantee` in `api/_lib/checkout/config.mjs` (none is shown until it is set) |
@@ -79,17 +79,18 @@ themselves (see "Go live").
 
 **1. The prices, with these lookup keys.** Create each product and price in Stripe (test mode first, then the same in live
 mode), and give each price its lookup key (in the price's details). A plan whose main price is missing is simply not on
-sale, and its buyers go to the call. To change a price later, create the new price and move the lookup key to it: no
-code changes.
+sale, and its buyers go to the call. The amounts are decided (owner, 2026-12-18, the VSL's prices) and checked against
+`PRICING` in `api/_lib/checkout/config.mjs`: a price with another amount is left out, and `/api/checkout?health=1` names
+it. A new price needs the owner's word first, then `PRICING`, its test and `CLAUDE.md`, then the new Stripe price with the
+lookup key moved to it.
 
 | Plan (the answers that lead to it) | Price | Type | Lookup key |
 |---|---|---|---|
-| Done For You ("Handle it for me") | per Google profile, monthly | recurring, every month | `rempo_dfy_monthly` |
-| | per Google profile, yearly (shown only if it exists) | recurring, every year | `rempo_dfy_annual` |
-| | setup fee (charged with monthly, waived on yearly) | one-time | `rempo_dfy_setup` |
+| Done For You ("Handle it for me" or "Someone in my office") | per Google profile, monthly, $149 | recurring, every month | `rempo_dfy_monthly` |
+| | per Google profile, yearly, $1,490 (shown only if it exists) | recurring, every year | `rempo_dfy_annual` |
+| | setup fee, $297 (shown crossed out at `/start`: waived for every signup on the page) | one-time | `rempo_dfy_setup` |
 | | GBP Tune-Up, offered as an optional add-on at checkout | one-time | `rempo_gbp_tuneup` |
-| Engine software ("Someone in my office") | monthly / yearly / setup | as above | `rempo_engine_monthly`, `rempo_engine_annual`, `rempo_engine_setup` |
-| 7-Day Jumpstart (no software, or "Not sure yet"): **not sold online** (owner, 2026-12-12), so create neither price; these buyers go to the call | one payment | one-time | `rempo_jumpstart` |
+| Jumpstart, $197 (no software, or "Not sure yet"): **not sold online** (owner, 2026-12-12), so create neither price; these buyers go to the call | one payment | one-time | `rempo_jumpstart` |
 | | Reply Catch-Up, optional add-on | one-time | `rempo_reply_catchup` |
 
 3 or more Google profiles, or "not sure" about the software, always go to the 15-minute call.

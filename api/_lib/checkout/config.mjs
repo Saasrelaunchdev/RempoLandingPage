@@ -1,13 +1,30 @@
 // The checkout's plans and settings (/start, api/checkout.mjs, api/stripe-webhook.mjs). Setup and placeholders:
 // checkout/README.md.
 //
-// No price is written here. Each plan names the Stripe lookup keys of its prices; the checkout reads those prices from
-// Stripe, shows them on /start and charges them. A plan whose main price is not in Stripe is not offered (its buyers are
-// sent to the call). So the offer is set in Stripe, and a price change needs no code.
+// Each plan names the Stripe lookup keys of its prices; the checkout reads those prices from Stripe, shows them on /start
+// and charges them. A plan whose main price is not in Stripe is not offered (its buyers are sent to the call).
+//
+// The prices are decided (owner, 2026-12-18): the ones Sam states in the VSL, in PRICING below. They are the prices that
+// stay. Stripe holds them, and the checkout checks Stripe against PRICING: a price in Stripe that differs is left out
+// and named in /api/checkout?health=1, so a buyer is never charged a price the VSL contradicts. A new price needs the
+// owner's word first, then PRICING, its test (tests/unit/owner-decisions.test.mjs) and CLAUDE.md, then Stripe.
 //
 // The words and defaults here are settled on our side, from the landing page and the go-to-market build. What only the
-// business can give (prices, the guarantee, its legal facts, its GoHighLevel pieces) is listed in checkout/README.md,
+// business can give (the guarantee, its legal facts, its GoHighLevel pieces) is listed in checkout/README.md,
 // "Needed from the business"; the one setting of that kind in this file is SETTINGS.guarantee.
+
+// The decided prices, in cents, by Stripe lookup key: the VSL's "What does it cost?" chapter (7:39 to 8:35).
+// Done For You: $149 a month for each location on Google; or the year paid up front, $1,490 (10 months' price for 12);
+// the one-time $297 setup fee, waived for everyone who signs up on the page (SETTINGS.setupWaivedOnline). The one-time
+// option "Want to see our work first?": $197 once, two weeks on the Google Business Profile (the Jumpstart, sold on the
+// call, not online: owner, 2026-12-12). No long contract: the monthly plan renews each month until it is cancelled.
+// Engine software is no longer sold (owner, 2026-12-18): Done For You is the one monthly plan.
+export const PRICING = {
+  rempo_dfy_monthly: 14900,
+  rempo_dfy_annual: 149000,
+  rempo_dfy_setup: 29700,
+  rempo_jumpstart: 19700
+};
 
 // Stamped on every Checkout Session this site opens (metadata.source). The webhook ignores sessions without it, so other
 // Stripe sales on the same account (a Payment Link, an invoice) never reach GoHighLevel as a Rempo purchase.
@@ -30,21 +47,13 @@ export const PLANS = {
     prices: { monthly: "rempo_dfy_monthly", annual: "rempo_dfy_annual", setup: "rempo_dfy_setup" },
     bump: "rempo_gbp_tuneup"        // offered inside Stripe's checkout as an optional item (the GBP Tune-Up)
   },
-  "engine-software": {
-    label: "Engine software",
-    blurb: "The same review requests, run by your office. Our team sets it up and connects it.",
-    includes: ["A request after every completed job, with your team's photo", "One reminder, then it stops", "Reply drafts for your office to post",
-      "Setup done by our team"],
-    setupAsk: SETUP_FOUR_THINGS,
-    mode: "subscription",
-    prices: { monthly: "rempo_engine_monthly", annual: "rempo_engine_annual", setup: "rempo_engine_setup" },
-    bump: null
-  },
+  // The one-time option of the VSL ("Want to see our work first?", 8:24), in the words of its card. Not sold online
+  // (owner, 2026-12-12): no rempo_jumpstart price in Stripe, so its buyers go to the call
   jumpstart: {
-    label: "7-Day Google Profile Jumpstart",
-    blurb: "One payment, no monthly plan. Our team works on your Google profile for 7 days.",
-    includes: ["Your Google profile checked and tuned", "Replies written for recent reviews that have none", "A walkthrough call on day 7"],
-    // No software connection: the GTM's Jumpstart works on the Google profile alone
+    label: "Google Profile Jumpstart",
+    blurb: "One payment, no monthly plan. Our team spends two weeks on your Google Business Profile.",
+    includes: ["Two weeks on your Google Business Profile", "Replies to past reviews that never got one", "A review request to your past customers"],
+    // No software connection: the Jumpstart works on the Google profile alone
     setupAsk: "Our team needs one thing from you to begin: access to your Google profile.",
     mode: "payment",
     prices: { once: "rempo_jumpstart" },
@@ -57,10 +66,13 @@ export const SETTINGS = {
   // 60 matches the GTM's first follow-up, one hour after an abandoned checkout.
   sessionMinutes: 60,
   maxProfiles: 2,                   // 3 or more Google profiles are quoted on a call (Local Authority)
-  setupPerProfile: false,           // GTM: the setup fee once per order ("$497 setup"), not per Google profile
-  bumpPerProfile: false,            // GTM: the tune-up once per order ("$197 once")
-  setupWaivedOnAnnual: true,        // GTM: annual plans waive the setup fee
-  allowPromotionCodes: false,       // true shows Stripe's promotion code field (for a founding-price code, say)
+  setupPerProfile: false,           // the $297 setup fee once per order, not per Google profile
+  bumpPerProfile: false,            // the tune-up once per order
+  // The VSL: the $297 setup fee "will be waived if you sign up on this page". Every buyer at /start, monthly or yearly,
+  // pays no setup fee; /start shows it crossed out as waived (owner, 2026-12-18)
+  setupWaivedOnline: true,
+  setupWaivedOnAnnual: true,        // annual plans waive it too (kept for any later setting that charges it online)
+  allowPromotionCodes: false,       // true shows Stripe's promotion code field
   // Needed from the business: the guarantee, one sentence, shown above the pay button and inside Stripe's checkout.
   // Until the business and its attorney settle the terms, no guarantee is shown anywhere.
   guarantee: null,

@@ -28,9 +28,10 @@ after(async () => { await browser?.close(); server?.close(); });
 
 // What /api/checkout answers /start when Done For You is on sale (the shape of publicPlan() in api/_lib/checkout/stripe.mjs)
 const OPEN = { open: true, mode: "test", reason: null,
-  settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, supportEmail: "support@rempo.io" },
+  settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, setupWaivedOnline: true, supportEmail: "support@rempo.io" },
   plans: { "done-for-you": { id: "done-for-you", label: "Done For You", blurb: "Our team runs your Google reviews for you.", includes: ["Setup done by our team"],
-    mode: "subscription", currency: "usd", monthly: { amount: 29700, name: "Done For You" }, setup: { amount: 49700, name: "Setup" } } } };
+    mode: "subscription", currency: "usd", monthly: { amount: 14900, name: "Done For You" }, annual: { amount: 149000, name: "Done For You" },
+    setup: { amount: 29700, name: "Setup" } } } };
 
 // Answers the page's calls to /api/checkout: the catalog, the order (recorded, then off to the thank-you page) and the
 // thank-you page's summary
@@ -102,6 +103,14 @@ test("landing page, checkout open: every Get started goes to /start, and the buy
   await page.waitForSelector("#st-form:not([hidden])");
   for (const [name, v] of [["profiles", "1"], ["software", "yes"], ["runs", "handle"]]) await page.check(`input[name=${name}][value="${v}"]`, { force: true });
   await page.waitForSelector("#st-plan:not([hidden])");
+  // The VSL's prices (owner, 2026-12-18): $149 a month, the $297 setup fee crossed out as waived, $149 today
+  const sum = (await page.textContent("#st-sum")).replace(/\s+/g, " ");
+  assert.match(sum, /1 Google profile at \$149 a month\s*\$149/, sum);
+  assert.equal((await page.textContent("#st-sum .st-waived s")).trim(), "$297", "the setup fee shows crossed out");
+  assert.match(sum, /Waived when you sign up on this page/);
+  assert.match(sum, /Today\s*\$149/, "nothing but the month is paid today");
+  assert.match(await page.textContent("#opt-annual"), /^Yearly, \$1,490 a year$/);
+  assert.match(await page.textContent("#st-terms"), /The \$297 setup fee is waived\./);
   await page.fill("#f-name", "Tom");
   await page.fill("#f-business", "Maple Street Plumbing");
   await page.fill("#f-email", "tom@maplestreet.com");

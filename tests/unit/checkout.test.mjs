@@ -10,6 +10,7 @@ import { onboardingEmailConfig, onboardingEmail, planLine } from "../../api/_lib
 import { landingOf, purchaseFrom } from "../../api/_lib/checkout/purchase.mjs";
 import checkout from "../../api/checkout.mjs";
 import { POST as webhook } from "../../api/stripe-webhook.mjs";
+import { SETTINGS } from "../../api/_lib/checkout/config.mjs";
 
 /* ---------- Stubs ---------- */
 const realFetch = globalThis.fetch;
@@ -39,9 +40,9 @@ const price = (id, lookup_key, unit_amount, recurring, name = "Rempo") => ({ id,
   billing_scheme: "per_unit", type: recurring ? "recurring" : "one_time", recurring: recurring ? { interval: recurring, interval_count: 1 } : null,
   product: { id: `prod_${id}`, name, active: true } });
 const PRICES = [
-  price("price_dfy_m", "rempo_dfy_monthly", 29700, "month", "Done For You"),
-  price("price_dfy_y", "rempo_dfy_annual", 297000, "year", "Done For You"),
-  price("price_dfy_s", "rempo_dfy_setup", 49700, null, "Setup"),
+  price("price_dfy_m", "rempo_dfy_monthly", 14900, "month", "Done For You"),
+  price("price_dfy_y", "rempo_dfy_annual", 149000, "year", "Done For You"),
+  price("price_dfy_s", "rempo_dfy_setup", 29700, null, "Setup"),
   price("price_tune", "rempo_gbp_tuneup", 19700, null, "GBP Tune-Up")
 ];
 
@@ -106,7 +107,7 @@ test("verifySignature accepts Stripe's signature and refuses everything else", (
 test("routeFor sends each buyer where the GTM's qualifier says", () => {
   const r = (profiles, software, runs, avail) => routeFor({ profiles, software, runs }, avail);
   assert.deepEqual(r("1", "yes", "handle"), { to: "plan", plan: "done-for-you" });
-  assert.deepEqual(r("2", "yes", "office"), { to: "plan", plan: "engine-software" });
+  assert.deepEqual(r("2", "yes", "office"), { to: "plan", plan: "done-for-you" }, "Engine software is dropped (owner, 2026-12-18): the office gets Done For You");
   assert.deepEqual(r("1", "yes", "not-sure"), { to: "plan", plan: "jumpstart" });
   assert.deepEqual(r("1", "no", "handle"), { to: "plan", plan: "jumpstart" });
   assert.deepEqual(r("3+", "yes", "handle"), { to: "call", why: "profiles" });
@@ -116,15 +117,20 @@ test("routeFor sends each buyer where the GTM's qualifier says", () => {
 });
 
 test("the renewal terms state the price, the term, the setup fee and how to cancel", () => {
-  const plan = { mode: "subscription", currency: "usd", monthly: { amount: 29700 }, annual: { amount: 297000 }, setup: { amount: 49700 } };
+  const plan = { mode: "subscription", currency: "usd", monthly: { amount: 14900 }, annual: { amount: 149000 }, setup: { amount: 29700 } };
   const monthly = renewalText(plan, "monthly", 2);
-  assert.match(monthly, /Renews every month at \$297 per Google profile, \$594 for 2 profiles, until you cancel\./);
-  assert.match(monthly, /The \$497 setup fee is charged once, today\./);
+  assert.match(monthly, /Renews every month at \$149 per Google profile, \$298 for 2 profiles, until you cancel\./);
+  assert.match(monthly, /The \$297 setup fee is charged once, today\./);
   assert.match(monthly, /Cancel any time online or by email/);
   const annual = renewalText(plan, "annual", 1);
-  assert.match(annual, /Renews every year at \$2,970 until you cancel\./);
-  assert.doesNotMatch(annual, /setup fee/, "annual waives the setup fee");
-  assert.deepEqual(priceSummary(plan, "monthly", 2), { today: 109100, renews: 59400, per: "month", recurring: 29700, setup: 49700, profiles: 2 });
+  assert.match(annual, /Renews every year at \$1,490 until you cancel\./);
+  assert.doesNotMatch(annual, /setup fee is charged/, "annual waives the setup fee");
+  assert.deepEqual(priceSummary(plan, "monthly", 2), { today: 59500, renews: 29800, per: "month", recurring: 14900, setup: 29700, setupWaived: null, profiles: 2 });
+  // Online the setup fee is always waived (the VSL: "waived if you sign up on this page"; owner, 2026-12-18)
+  const online = { setupWaivedOnline: true };
+  assert.deepEqual(priceSummary(plan, "monthly", 1, online), { today: 14900, renews: 14900, per: "month", recurring: 14900, setup: null, setupWaived: 29700, profiles: 1 });
+  assert.match(renewalText(plan, "monthly", 1, online), /The \$297 setup fee is waived\./);
+  assert.doesNotMatch(renewalText(plan, "monthly", 1, online), /charged once, today/);
   assert.match(renewalText({ mode: "payment", currency: "usd", once: { amount: 19700 } }, "once", 1), /One payment of \$197\. Nothing renews\./);
   assert.match(renewalText(plan, "monthly", 1, { guarantee: "First requests within 7 days, or your setup fee back." }), /setup fee back\.$/);
   assert.ok(renewalText(plan, "monthly", 1, { guarantee: "x".repeat(2000) }).length <= 1200, "Stripe's 1,200-character limit");
@@ -135,17 +141,24 @@ test("the catalog offers a plan only when its prices are in Stripe, and flags wr
   const c = buildCatalog(byKey);
   assert.deepEqual(Object.keys(c.plans), ["done-for-you"]);
   assert.equal(c.plans["done-for-you"].bump.amount, 19700);
-  assert.equal(c.found.rempo_engine_monthly, false);
+  assert.equal(Object.keys(c.found).some((k) => /engine/.test(k)), false, "Engine software is no longer sold (owner, 2026-12-18)");
+  // The decided prices stay (owner, 2026-12-18): a price in Stripe that differs from PRICING is never charged
+  const old = buildCatalog({ ...byKey, rempo_dfy_monthly: price("price_old", "rempo_dfy_monthly", 29700, "month") });
+  assert.ok(old.problems.some((p) => /rempo_dfy_monthly: is 297 USD in Stripe, the decided price is 149 USD/.test(p)), old.problems.join("; "));
+  assert.equal(old.plans["done-for-you"].monthly, undefined, "the old price is left out");
+  assert.equal(old.plans["done-for-you"].annual.amount, 149000, "the right prices still sell");
   const wrong = buildCatalog({ ...byKey, rempo_dfy_annual: price("price_bad", "rempo_dfy_annual", 297000, "month") });
   assert.ok(wrong.problems.some((p) => /rempo_dfy_annual: should be a yearly recurring price/.test(p)), wrong.problems.join("; "));
   assert.equal(wrong.plans["done-for-you"].annual, undefined, "a wrong price is not used");
 });
 
-test("the Checkout Session: profiles as quantity, setup only on monthly, the add-on optional, the terms required", () => {
+test("the Checkout Session: profiles as quantity, the setup fee waived online, the add-on optional, the terms required", () => {
   const plan = buildCatalog(Object.fromEntries(PRICES.map((p) => [p.lookup_key, p]))).plans["done-for-you"];
   const buyer = { ...BUYER, email: "tom@maplestreet.com" };
   const p = sessionParams({ plan, billing: "monthly", profiles: 2, buyer, visit: "v_abc12345", leadId: "lead-1", origin: "https://rempo.io", now: 1_700_000_000_000 });
-  assert.deepEqual(p.line_items, [{ price: "price_dfy_m", quantity: 2 }, { price: "price_dfy_s", quantity: 1 }]);
+  assert.deepEqual(p.line_items, [{ price: "price_dfy_m", quantity: 2 }], "no setup fee: it is waived for every signup on the page");
+  const charged = sessionParams({ plan, billing: "monthly", profiles: 2, buyer, origin: "https://rempo.io", settings: { ...SETTINGS, setupWaivedOnline: false } });
+  assert.deepEqual(charged.line_items, [{ price: "price_dfy_m", quantity: 2 }, { price: "price_dfy_s", quantity: 1 }], "without the online waiver, monthly pays it");
   assert.deepEqual(p.optional_items, [{ price: "price_tune", quantity: 1 }]);
   assert.equal(p.mode, "subscription");
   assert.equal(p.success_url, "https://rempo.io/start/welcome?session_id={CHECKOUT_SESSION_ID}");
@@ -198,7 +211,8 @@ test("GET /api/checkout: closed with no key, the plans with a test key (amounts,
   stub([stripePrices]);
   r = await call(req());
   assert.equal(r.data.open, true);
-  assert.equal(r.data.plans["done-for-you"].monthly.amount, 29700);
+  assert.equal(r.data.plans["done-for-you"].monthly.amount, 14900);
+  assert.equal(r.data.settings.setupWaivedOnline, true, "the page is told the setup fee is waived");
   assert.doesNotMatch(JSON.stringify(r.data), /price_/);
 });
 
@@ -235,7 +249,7 @@ test("POST /api/checkout stores the lead and opens the session the answers point
   const s = decode(calls.find((c) => c.url.pathname === "/v1/checkout/sessions").body);
   assert.equal(s["line_items[0][price]"], "price_dfy_m");
   assert.equal(s["line_items[0][quantity]"], "2");
-  assert.equal(s["line_items[1][price]"], "price_dfy_s");
+  assert.equal(s["line_items[1][price]"], undefined, "the setup fee is waived online (owner, 2026-12-18)");
   assert.equal(s["optional_items[0][price]"], "price_tune");
   assert.equal(s["metadata[lead_id]"], "00000000-0000-4000-8000-000000000001");
   assert.equal(s["metadata[source]"], "rempo.io/start");
@@ -264,12 +278,15 @@ test("POST /api/checkout refuses what it should", async () => {
   assert.equal(r.status, 403);
   r = await call(post({ ...BUYER, website: "http://spam.example" }));
   assert.deepEqual(r.data, { ok: true }, "a bot gets a success and no session");
+  stub([stripePrices, [at("proj.supabase.co", "/rest/v1/rpc/submit_lead"), () => ({ body: "00000000-0000-4000-8000-000000000002" })],
+    [at("api.stripe.com", "/v1/checkout/sessions"), () => ({ body: { id: "cs_test_x3", url: "https://checkout.stripe.com/c/pay/cs_test_x3" } })]]);
   r = await call(post({ ...BUYER, answers: { profiles: "1", software: "yes", runs: "office" } }));
-  assert.equal(r.status, 409, "Engine software has no prices in Stripe, so its buyers go to the call");
+  assert.equal(r.status, 200, "Engine software is dropped (owner, 2026-12-18): 'Someone in my office' buys Done For You");
+  assert.equal(r.data.plan, "done-for-you");
 });
 
 const SESSION = (over = {}) => ({ id: "cs_test_a1PaidSession0001", object: "checkout.session", livemode: false, status: "complete", payment_status: "paid", mode: "subscription",
-  customer: "cus_1", subscription: "sub_1", amount_total: 128800, currency: "usd", customer_details: { email: "tom@maplestreet.com", name: "Tom Maple" },
+  customer: "cus_1", subscription: "sub_1", amount_total: 49500, currency: "usd", customer_details: { email: "tom@maplestreet.com", name: "Tom Maple" },
   consent: { terms_of_service: "accepted" }, client_reference_id: "v_abc12345",
   metadata: { source: "rempo.io/start", plan: "done-for-you", billing: "monthly", profiles: "2", first_name: "Tom", business: "Maple Street Plumbing",
     phone: "5125550134", runs: "handle", software: "yes", consent_email: "true", consent_phone: "false", notice_version: "2026-11-08", utm_source: "facebook" },
@@ -382,7 +399,7 @@ test("a paid checkout is recorded, handed to GoHighLevel with its tags and note,
   assert.ok(calls.some((c) => c.url.pathname === "/contacts/c_1/tags" && c.method === "DELETE"), "the abandoned tag is taken off");
   const note = JSON.parse(calls.find((c) => c.url.pathname === "/contacts/c_1/notes").body).body;
   assert.match(note, /Done For You, monthly, 2 Google profiles/);
-  assert.match(note, /\$1,288/);
+  assert.match(note, /\$495/);
   const handoff = JSON.parse(calls.find((c) => c.url.pathname === "/rest/v1/rpc/record_handoff").body);
   assert.deepEqual(handoff, { p_session_id: "cs_test_a1PaidSession0001", p_contact_id: "c_1", p_error: null });
   const notices = mails(calls, "purchase");
@@ -570,8 +587,8 @@ test("the onboarding email: each plan's setup ask, live mode without the test ba
   const dfy = onboardingEmail(base, { link, origin: "https://rempo.io" });
   assert.equal(dfy.subject, "You're in, Tom: start your Rempo setup");
   assert.doesNotMatch(dfy.text, /Test mode/);
-  const jump = onboardingEmail({ ...base, plan: "jumpstart", planLabel: "7-Day Google Profile Jumpstart", billing: "once", profiles: 1 }, { link });
-  assert.match(jump.text, /Your plan: 7-Day Google Profile Jumpstart\./);
+  const jump = onboardingEmail({ ...base, plan: "jumpstart", planLabel: "Google Profile Jumpstart", billing: "once", profiles: 1 }, { link });
+  assert.match(jump.text, /Your plan: Google Profile Jumpstart\./);
   assert.match(jump.text, /one thing from you to begin: access to your Google profile/);
   assert.doesNotMatch(jump.text, /job software/, "the Jumpstart needs no software connection");
   assert.equal(planLine({ planLabel: "Done For You", billing: "annual", profiles: 1 }), "Done For You, yearly, 1 Google profile");
