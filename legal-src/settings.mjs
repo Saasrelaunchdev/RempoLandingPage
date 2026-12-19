@@ -5,8 +5,9 @@ export default {
   brand: "Rempo",
 
   // The legal entity that signs the Terms, for example "Rempo LLC, a California limited liability company".
-  // Until set, the documents name "Rempo". Set it before checkout goes live (see legal-src/README.md, "Before launch").
-  legalName: null,
+  // Until set, the documents name "Rempo". The owner's, as in Stripe (2026-12-19): the same as meta/content/site.mjs
+  // (company) and api/_lib/checkout/config.mjs (legalName).
+  legalName: "Rempo LLC",
 
   // Where the founder operates. Used for governing law, venue, and the footer line.
   city: "San Diego, California",

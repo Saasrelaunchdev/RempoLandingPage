@@ -486,5 +486,17 @@ test("2026-12-19: the postal address in commercial email and the legal pages is 
   }
   const { reminderEmail } = await import("../../api/_lib/checkout/reminder.mjs");
   assert.ok(reminderEmail({ firstName: "Tom", planLabel: "Done For You", billing: "monthly", profiles: 1, livemode: true }, { link: "https://rempo.io/start?resume=x" })
-    .text.endsWith(`Rempo, ${ADDRESS}`), "the checkout reminder no longer ends with the postal address");
+    .text.endsWith(`Rempo LLC, ${ADDRESS}`), "the checkout reminder no longer ends with the legal name and the postal address");
+});
+
+test("2026-12-19: the legal name is Rempo LLC, the same in the legal pages, the Meta ads pages and the checkout reminder", async () => {
+  const { default: legal } = await import("../../legal-src/settings.mjs");
+  const { default: site } = await import("../../meta/content/site.mjs");
+  const { SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
+  assert.equal(legal.legalName, "Rempo LLC", "legal-src/settings.mjs: the legal name changed");
+  assert.equal(site.company, "Rempo LLC", "meta/content/site.mjs: the Meta ads pages' company differs");
+  assert.equal(SETTINGS.legalName, "Rempo LLC", "api/_lib/checkout/config.mjs: the checkout reminder's company differs");
+  hasNot(read("legal/terms/index.html"), /still to fill in[^<]*settings\.legalName/, "legal/terms: built without the legal name (node legal-src/tools/build.mjs)");
+  has(read("legal/terms/index.html"), /Rempo LLC/, "legal/terms: the Terms do not name Rempo LLC");
+  has(read("customers/index.html"), /Rempo LLC/, "customers/: built without the company (node meta/tools/build.mjs)");
 });
