@@ -23,7 +23,7 @@ export function resumeLink(origin, p) {
 }
 
 // -> { subject, text, html }
-export function reminderEmail(p, { link, support = SETTINGS.supportEmail, address = SETTINGS.postalAddress } = {}) {
+export function reminderEmail(p, { link, support = SETTINGS.supportEmail, address = SETTINGS.postalAddress, company = SETTINGS.legalName || "Rempo" } = {}) {
   const hello = p.firstName ? `Hi ${p.firstName},` : "Hi,";
   const subject = `${p.livemode ? "" : "[TEST] "}Pick up where you left off${p.firstName ? `, ${p.firstName}` : ""}: your Rempo signup`.slice(0, 160);
   const test = p.livemode ? "" : "Test mode: this checkout used Stripe's test keys.";
@@ -31,7 +31,7 @@ export function reminderEmail(p, { link, support = SETTINGS.supportEmail, addres
   const saved = `Your answers are saved. Your plan: ${planLine(p)}. One tap takes you back to secure payment with Stripe.`;
   const talk = "Rather talk it through first? Reply to this email and we'll set up a quick call.";
   const why = "You're getting this one email because you asked Rempo to email you about your order. Reply \"stop\" and we won't email you about it again.";
-  const sign = address ? `Rempo, ${address}` : "Rempo, rempo.io";
+  const sign = address ? `${company}, ${address}` : `${company}, rempo.io`;
   const text = `${[test, hello, left, saved, `Finish my signup: ${link}`, talk, `Questions? Reply to this email, or write to ${support}.`, "Rempo"]
     .filter(Boolean).join("\n\n")}\n\n--\n${why}\n${sign}`;
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${html(subject)}</title></head>

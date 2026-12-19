@@ -85,6 +85,9 @@ export const SETTINGS = {
   // in Stripe (2026-12-19), the same as legal-src/settings.mjs (address), which the legal pages read, and
   // meta/content/site.mjs (postalAddress), which the prospect emails read. The three are changed together.
   postalAddress: "387 North Street, Pescadero, CA 94060",
+  // The company's legal name, as in Stripe (owner, 2026-12-19), the same as legal-src/settings.mjs (legalName): the
+  // checkout reminder's last line names it with the postal address
+  legalName: "Rempo LLC",
   // The setup call, booked on the thank-you page (owner, 2026-12-17): the founder's GoHighLevel calendar "Launch Call –
   // Onboarding" in the "Rempo" sub-account. The page shows its open times and books the chosen one for the buyer's
   // contact (api/setup-call.mjs). widget: the same calendar's booking page on the branded domain, which the page shows

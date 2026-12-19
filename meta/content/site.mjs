@@ -22,8 +22,9 @@ export default {
   // The master page, for the footer link. The GTM names rempo.io as the company site.
   masterUrl: "https://rempo.io",
 
-  // Legal name and city for the footer and the emails, for example "Rempo LLC, Austin, Texas".
-  company: null,
+  // Legal name and city for the footer and the emails, for example "Rempo LLC, Austin, Texas". The owner's legal name,
+  // as in Stripe (2026-12-19), the same as ../../legal-src/settings.mjs (legalName).
+  company: "Rempo LLC",
 
   // The postal address that commercial email must carry (CAN-SPAM). The prospect emails add it when set. The owner's,
   // as in Stripe (2026-12-19); the same as ../../legal-src/settings.mjs (address).
