@@ -1,26 +1,29 @@
 # Checkout: Rempo's self-serve purchase
 
-A buyer comes from either page: the landing page's "Get started", or the Meta ads page's "Rather skip the call? Get
+A buyer comes from one of three pages: the landing page's "Get started", the Meta ads page's "Rather skip the call? Get
 started" (after the Gap Check and the call booking; `/start` then fills in the name, business, email and phone the Gap
-Check has). They answer three questions on `/start`, see their plan and its price, pay in Stripe's checkout, and land on
-`/start/welcome`: "You're in.", Sam's welcome video, and the setup-call calendar right under it (see "The thank-you
-page" below). Within seconds the onboarding email (the founder's onboarding link, sent by the site through Resend) is in
-their inbox and they are a tagged contact in the founder's GoHighLevel. What happens in GoHighLevel after that
-(reminders, the call) is the founder's; no workflow is needed for the email.
+Check has), or the cold email page, `/go`, which holds the same checkout itself (owner, 2026-12-19). They answer three
+questions, see their plan and its price, pay in Stripe's checkout, and land on `/start/welcome`: "You're in.", Sam's
+welcome video, and the setup-call picker right under it (see "The thank-you page" below). Within seconds the onboarding
+email, sent by the site through Resend, is in their inbox with the link to that same page (owner, 2026-12-19), and they
+are a tagged contact in the founder's GoHighLevel. What happens in GoHighLevel after that is the founder's; no workflow
+is needed for any email.
 
 ```
 landing page "Get started" ─┐
 Meta ads page "Get started" ─┴─▶ /start (once /api/checkout says open; until then the call form, or no link)
-/start ──POST──▶ /api/checkout ──▶ Supabase: the lead "checkout-start" (best effort)
+cold email link ────────────────▶ /go (the VSL, the answers, and the same checkout on the page)
+/start or /go ──POST──▶ /api/checkout ──▶ Supabase: the lead "checkout-start" (best effort)
                        └──▶ Stripe: a Checkout Session (prices read from Stripe by lookup key) ──▶ the buyer pays
 Stripe ──redirect──▶ /start/welcome: "You're in", Sam's video, the setup-call calendar (GoHighLevel's widget)
                        └──▶ /api/checkout?session_id=... : paid, or still clearing (nothing about the buyer)
 Stripe ──webhook──▶ /api/stripe-webhook ──▶ Supabase: public.purchases (once per session)
-                       ├──▶ the buyer: the onboarding email with the same link (Resend, once per purchase)
+                       ├──▶ the buyer: the onboarding email, its link the same thank-you page (Resend, once per purchase)
                        ├──▶ GoHighLevel: contact upserted, tag rempo-paid (+ plan tags, rempo-from-<page>), a note
                        └──▶ the team: email (Resend) and Slack, saying whether the onboarding email went out
-An unpaid checkout expires after an hour: if the buyer agreed to email, GoHighLevel gets the contact with the tag
-rempo-checkout-abandoned and Stripe's recovery link, for the founder's follow-up.
+An unpaid checkout expires after an hour (not paid since in another): the team gets an email (and Slack) with the
+buyer's details and the link that reopens it filled in (/start?resume= or /go?resume=); if the buyer agreed to email,
+they get one reminder with that link (Resend), and GoHighLevel gets the contact with the tag rempo-checkout-abandoned.
 Health report: https://<the-site>/api/checkout?health=1
 ```
 
@@ -43,7 +46,6 @@ buyers to `/start`. A preview deployment with a test key is open, so its pages s
 | Which page a buyer came from | GoHighLevel tags `rempo-from-landing-page`, `rempo-from-meta-page`; the order note; the team's notice; `purchases.metadata` | Recorded for every purchase |
 | The renewal terms by the pay button and in Stripe's checkout | `assets/checkout-shared.mjs` | Built from the prices in Stripe |
 | The prices: decided (owner, 2026-12-18), the ones Sam states in the VSL: Done For You $149 a month per Google profile, or $1,490 a year (10 months' price for 12); the one-time $297 setup fee, waived for every signup on the page (shown crossed out at `/start`); the tune-up once per order | `PRICING` and `SETTINGS` in `api/_lib/checkout/config.mjs` | Decided. The checkout leaves out any Stripe price that differs from `PRICING` and names it in `/api/checkout?health=1`; a new price needs the owner's word first |
-| The details that fill the onboarding link | `SETTINGS.onboardingPrefill` | GoHighLevel's standard fields; checked against the form once its link is in |
 | GoHighLevel tag names | `GHL_PAID_TAG`, `GHL_ABANDONED_TAG` (optional) | `rempo-paid`, `rempo-checkout-abandoned` |
 | Stripe lookup keys | `PLANS[...].prices` | Fixed (table under "Stripe") |
 | Stripe settings, the webhook, the Supabase SQL, the Vercel variables | The sections below | Done by whoever holds the access, once the answers are in |
@@ -64,12 +66,12 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Legal business name, mailing address | `legal-src/settings.mjs` (`legalName`, `address`) and `meta/content/site.mjs` (`company`, `postalAddress`), then both builds |
 | Support email addresses | `legal-src/settings.mjs` (`emails`) and `SETTINGS.supportEmail` |
 | Attorney review, Stripe account ready | Go-live gates: checkout opens only after both |
-| Onboarding link | `ONBOARDING_URL` in Vercel |
+| The postal address the reminder email ends with (CAN-SPAM) | `SETTINGS.postalAddress` in `api/_lib/checkout/config.mjs`, and `address` in `legal-src/settings.mjs` |
 | Sub-account ID | `GHL_LOCATION_ID` in Vercel |
 | Private integration token | `GHL_TOKEN` in Vercel (Sensitive), with access to view and edit contacts and, for the setup call, View Calendars, View Calendar Events and Edit Calendar Events. Never in the spreadsheet or the repository |
 | Resend: the sending domain verified | Go-live gate: the onboarding email reaches buyers only from a verified domain (the one `LEAD_NOTIFY_FROM` uses) |
 | Follow-ups in GoHighLevel on `rempo-paid` (optional) | A workflow of the founder's (a reminder if setup is not started, the call). Not needed for the onboarding email, which the site sends. If the workflow sends its own welcome email, set `ONBOARDING_EMAIL=off` so buyers get one |
-| Unfinished checkout reminder (optional) | `GHL_CUSTOM_FIELDS` in Vercel: `{"recovery_url":"<field id>"}` |
+| The reminder's link on the contact, for a GoHighLevel workflow (optional) | `GHL_CUSTOM_FIELDS` in Vercel: `{"recovery_url":"<field id>"}` |
 
 The billing portal link (`billingPortalUrl` in `legal-src/settings.mjs`) comes from Stripe once the customer portal is on.
 Opening checkout: `CHECKOUT_OPEN=true` in Vercel and a redeploy. Both pages then send "Get started" to `/start` by
@@ -87,9 +89,9 @@ lookup key moved to it.
 | Plan (the answers that lead to it) | Price | Type | Lookup key |
 |---|---|---|---|
 | Done For You ("Handle it for me" or "Someone in my office") | per Google profile, monthly, $149 | recurring, every month | `rempo_dfy_monthly` |
-| | per Google profile, yearly, $1,490 (shown only if it exists) | recurring, every year | `rempo_dfy_annual` |
+| | per Google profile, yearly, $1,490: **not created** (owner, 2026-12-18: the checkout goes live monthly only; `/start` then shows no Monthly/Yearly choice). Create it only when the owner asks | recurring, every year | `rempo_dfy_annual` |
 | | setup fee, $297 (shown crossed out at `/start`: waived for every signup on the page) | one-time | `rempo_dfy_setup` |
-| | GBP Tune-Up, offered as an optional add-on at checkout | one-time | `rempo_gbp_tuneup` |
+| | GBP Tune-Up, an optional add-on at checkout: **not created** (owner, 2026-12-18: monthly only, no add-on) | one-time | `rempo_gbp_tuneup` |
 | Jumpstart, $197 (no software, or "Not sure yet"): **not sold online** (owner, 2026-12-12), so create neither price; these buyers go to the call | one payment | one-time | `rempo_jumpstart` |
 | | Reply Catch-Up, optional add-on | one-time | `rempo_reply_catchup` |
 
@@ -115,20 +117,19 @@ secret.
 2. **A Private Integration** in that sub-account (Settings > Private Integrations), with access to view and edit
    contacts, and View Calendars, View Calendar Events and Edit Calendar Events (the setup call booked on the thank-you
    page). Its token (`pit-...`) is `GHL_TOKEN`.
-3. **The onboarding link** (`ONBOARDING_URL`): the GoHighLevel form or booking page where setup starts. The site
-   fills in the buyer's first name, email, phone and business (`first_name`, `email`, `phone`, `company_name`) and
-   emails it to the buyer. **No workflow is needed for that email.** Since 2026-12-12 the thank-you page books the setup
-   call instead of showing this link; if setup now starts with that call, this link can be the same calendar's booking
-   page, so the email and the page give the buyer the same next step.
+3. **The onboarding email** needs nothing here: the site sends it, with the link to the buyer's own thank-you page,
+   where they book the setup call (owner, 2026-12-19). `ONBOARDING_URL` is no longer used. The calendar's own
+   confirmation to the buyer comes from GoHighLevel (the calendar's notifications).
 4. **Follow-ups (optional):** a workflow on "Contact Tag added: `rempo-paid`" for what comes after the email: a
    reminder if setup has not started, a text, the call. Every purchase also gets `rempo-plan-<plan>`,
    `rempo-billing-<monthly|annual|once>`, `rempo-profiles-<n>`, the page the buyer came from (`rempo-from-landing-page`
    or `rempo-from-meta-page`), and `rempo-email-ok` / `rempo-texts-ok` when the buyer ticked those boxes. Test-mode
    purchases also get `rempo-test-mode`. A note on the contact holds the whole order. If this workflow sends its own
    welcome email with the link, set `ONBOARDING_EMAIL=off` in Vercel, so the buyer gets one, not two.
-5. **Abandoned checkouts** (optional): a workflow on `rempo-checkout-abandoned` that emails the recovery link. For the
-   email to include the link, create a contact custom field for it and set `GHL_CUSTOM_FIELDS` to
-   `{"recovery_url":"<its field id>"}`. End that workflow when `rempo-paid` is added.
+5. **Abandoned checkouts:** the site sends the buyer one reminder itself (owner, 2026-12-19). A workflow on
+   `rempo-checkout-abandoned` is optional, for anything after it; its link (the checkout filled in) is in the contact's
+   note, and in a custom field once `GHL_CUSTOM_FIELDS` has `{"recovery_url":"<its field id>"}`. End that workflow
+   when `rempo-paid` is added.
 
 ## Supabase
 
@@ -138,13 +139,17 @@ days later never emails them twice. A project that ran version 1 runs the file a
 Copy a **secret** key (Project Settings > API Keys > Secret keys, `sb_secret_...`): that is `SUPABASE_SECRET_KEY`.
 Only the two checkout functions use it; the lead forms keep the publishable key.
 
-## Resend (the onboarding email)
+## Resend (the buyer's emails: the onboarding email and the checkout reminder)
 
-The site sends the buyer's onboarding email with the Resend key the lead forms already use (`RESEND_API_KEY`). It goes
+The site sends the buyer's onboarding email and the checkout reminder with the Resend key the lead forms already use
+(`RESEND_API_KEY`). It goes
 out as "Rempo" from the support address (`SETTINGS.supportEmail`, support@rempo.io) when that address is on the same
 domain as `LEAD_NOTIFY_FROM`, otherwise from the `LEAD_NOTIFY_FROM` address; replies go to the support address.
 `ONBOARDING_EMAIL_FROM` picks another sender. Resend delivers to buyers only from a **verified domain** (Resend >
 Domains). Its test sender, `onboarding@resend.dev`, reaches only the Resend account's own inbox.
+`/api/checkout?health=1` says whether the sender's domain is verified (`onboardingEmail.domainStatus`), when the key may
+list domains; a "sending access" key cannot, and the report then says to look in Resend. The team's notices go to
+`LEAD_NOTIFY_TO` (several addresses, comma separated).
 
 ## Vercel: the environment variables
 
@@ -159,7 +164,6 @@ live key on Preview. Mark the secrets **Sensitive**, then redeploy.
 | `SUPABASE_SECRET_KEY` | `sb_secret_...` | yes | yes (or a separate test project) | yes |
 | `GHL_TOKEN` | `pit-...` | yes | yes | yes |
 | `GHL_LOCATION_ID` | the sub-account id | yes | yes | no |
-| `ONBOARDING_URL` | `https://...` the founder's onboarding link | yes | yes | no |
 | `ONBOARDING_EMAIL` | `off` hands the onboarding email to a GoHighLevel workflow | optional | optional | no |
 | `ONBOARDING_EMAIL_FROM` | `Rempo <hello@rempo.io>`, on the verified domain | optional | optional | no |
 | `GHL_CUSTOM_FIELDS` | `{"recovery_url":"<field id>"}` | optional | optional | no |
@@ -177,13 +181,16 @@ Already set for the lead forms and reused here: `SUPABASE_URL`, `SUPABASE_ANON_K
 2. On the preview, click "Get started" on the landing page (it goes to `/start`), answer, pay with card
    `4242 4242 4242 4242`, any future date, any CVC. Use your own email as the buyer's.
 3. Expect: the thank-you page with the test-mode pill, "You're in.", Sam's video and the setup-call calendar; within a
-   minute, the `[TEST]` onboarding email in your inbox with the onboarding link; a contact in GoHighLevel tagged `rempo-paid`,
+   minute, the `[TEST]` onboarding email in your inbox with the link back to that page; a contact in GoHighLevel tagged `rempo-paid`,
    `rempo-from-landing-page` and `rempo-test-mode` with the order in a note; a `[TEST]` email and Slack message for
    the team saying the onboarding email was sent; a row in Supabase > `purchases`.
 4. The Meta ads page: on the preview's `/customers`, finish the Gap Check and book the call; "Rather skip the call? Get
    started" takes you to `/start` with your details filled in. Pay the same way: the contact gets `rempo-from-meta-page`.
-5. Abandoned: open a checkout with the email box ticked and close it. About an hour later the contact gets
-   `rempo-checkout-abandoned` and the recovery link.
+5. Abandoned: open a checkout with the email box ticked and close it. About an hour later: the reminder in your inbox,
+   its link reopening the page filled in; the team's "Checkout not finished" email; the contact gets
+   `rempo-checkout-abandoned`.
+6. The cold email page: open `/go`, "Get started" scrolls to the same three steps; pay the same way: the contact gets
+   `rempo-from-outbound-page`.
 
 ## Go live
 
@@ -201,7 +208,8 @@ One job: booking the setup call (owner, 2026-12-12; the onboarding video script 
 buyer lands here, from either page. Top to bottom: the logo alone, "You're in." and one line, Sam's welcome video, the
 GoHighLevel setup-call calendar directly under it with nothing between them (the video's last frame says "Pick a time
 below" and points down at it), then what to have ready, three facts on what happens after the call, the questions
-address, "Read the transcript", and the footer with the legal links and Cookie settings.
+address, and the footer with the legal links and Cookie settings. "Read the transcript" left the page at the owner's
+request (2026-12-19); the captions are burned into the video.
 
 - **The buyer's details.** The page shows no name or email, and takes the session id out of the address (it keeps it
   for the tab only, so a reload still books). For a finished checkout, `/api/checkout?session_id=` also gives the four

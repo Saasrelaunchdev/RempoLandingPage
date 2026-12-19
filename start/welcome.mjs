@@ -5,7 +5,8 @@
 //      bookmarked, shared or passed on) and kept for the tab only (sessionStorage "st-session"), so a reload still books.
 //   2. The setup call (owner, 2026-12-17: pick a time and confirm, no form to fill in again): the open times of the
 //      founder's GoHighLevel calendar, in the visitor's time zone, from /api/setup-call; the buyer picks a day and a time
-//      and books it, for the contact the checkout made. It starts at once and never waits for the video. When the page
+//      and books it, for the contact the checkout made. A call already booked for this checkout shows instead (a buyer
+//      back from the onboarding email, which links here: owner, 2026-12-19). It starts at once and never waits for the video. When the page
 //      cannot book (no purchase in this tab, GoHighLevel not reachable, no open times in the weeks ahead), GoHighLevel's
 //      own booking page takes the box instead: sized to the calendar with the widget's own iframe-resizer messages,
 //      without GoHighLevel's form_embed.js, its form filled in from the purchase by message to its origin only.
@@ -129,6 +130,17 @@ async function book() {
   widget();   // anything else: GoHighLevel's own booking page, filled in from the purchase
 }
 
+// The call this checkout's buyer already booked, if any: a buyer back from the onboarding email, or in a second tab,
+// sees it instead of the picker (owner, 2026-12-19). -> the start time, or null
+async function bookedBefore() {
+  try {
+    const r = await fetch(`/api/setup-call?session=${encodeURIComponent(SESSION)}`, { headers: { accept: "application/json" } });
+    const data = r.ok ? await r.json() : null;
+    const t = data && data.booked && data.booked.startTime;
+    return typeof t === "string" && Date.parse(t) > Date.now() ? t : null;
+  } catch { return null; }
+}
+
 async function setupCall() {
   if (!SESSION) return widget();
   try {
@@ -148,7 +160,11 @@ async function setupCall() {
     }
   });
   $("[data-book]", box).addEventListener("click", book);
-  const data = await openTimes();
+  const [data, mine] = await Promise.all([openTimes(), bookedBefore()]);
+  if (mine) {
+    store.set("st-booked", JSON.stringify({ session: SESSION, startTime: mine }));
+    return showBooked(mine, false);
+  }
   if (!data || !data.days.length) return widget();
   render(data);
 }

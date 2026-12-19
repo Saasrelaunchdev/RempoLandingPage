@@ -1,0 +1,76 @@
+/* /go, the cold email page. Tokens, type, buttons, header and footer from /assets/site.css; the checkout's cards, fields
+   and the video's frame from /start/start.css; the case study cards and the video testimonial from /assets/proof.css.
+   Phone first: most cold email is read on a phone. One column, the button full width and within reach; on a wide
+   screen the words and the video sit side by side. */
+.go-page [hidden]{display:none!important}
+html{scroll-padding-top:12px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+
+/* ---------- The first screen ---------- */
+.go-hero{padding:18px 0 40px}
+.go-hero-in{display:grid;gap:22px;grid-template-areas:"copy" "vid" "act"}
+.go-copy{grid-area:copy;display:grid;gap:12px}
+.go-copy .lead{margin:0;max-width:34em}
+.go-copy .eyebrow{margin:0}
+.go-h1{margin:0;font:800 clamp(34px,8.6vw,64px)/1.02 var(--f-display);font-stretch:var(--f-stretch-sm,100%);color:var(--c-heading);text-wrap:balance;letter-spacing:-.01em}
+.go-vid{grid-area:vid;margin:0;display:grid;gap:10px}
+.go-vid figcaption{font-size:14px;line-height:1.4;color:var(--c-text-2)}
+.go-act{grid-area:act;display:grid;gap:14px;justify-items:stretch}
+.go-cta{min-height:60px;font-size:18px;width:100%}
+.go-trust{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;list-style:none;justify-content:center}
+.go-trust li{display:inline-flex;align-items:center;gap:6px;font-size:14.5px;font-weight:600;color:var(--c-heading)}
+.go-trust .ic{width:18px;height:18px;color:var(--c-accent);stroke-width:2.4}
+@media (min-width:600px){
+  .go-cta{width:auto;justify-self:start;padding:0 36px}
+  .go-trust{justify-content:flex-start}
+}
+@media (min-width:900px){
+  .go-hero{padding:40px 0 72px}
+  .go-hero-in{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-areas:"copy vid" "act vid";column-gap:48px;row-gap:28px;align-items:center}
+  .go-copy{align-self:end}
+  .go-act{align-self:start}
+}
+
+/* ---------- How it works ---------- */
+.go-how{background:var(--c-surface)}
+.go-head{margin-bottom:32px}
+.go-head .h2{font-size:clamp(28px,3.4vw,44px);line-height:1.06;text-wrap:balance}
+.go-steps{display:grid;gap:14px;margin:0;padding:0;list-style:none;counter-reset:none}
+.go-steps li{display:grid;grid-template-columns:40px 1fr;column-gap:14px;row-gap:4px;align-items:start;padding:20px;border-radius:var(--r-card);background:var(--c-bg);border:1px solid var(--c-line)}
+.go-steps h3{grid-column:2;margin:0;font:700 19px/1.25 var(--f-display);color:var(--c-heading)}
+.go-steps p{grid-column:2;margin:0;font-size:16px;line-height:1.5;color:var(--c-text)}
+.go-n{grid-row:1 / span 2;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--c-grad-forward);color:var(--c-on-accent);font:800 18px/1 var(--f-display)}
+.go-more{margin-top:28px}
+@media (max-width:599px){.go-more .btn{width:100%}}
+@media (min-width:900px){.go-steps{grid-template-columns:repeat(3,1fr);gap:18px}.go-steps li{padding:26px}}
+
+/* ---------- The checkout: the /start cards, in a section of their own ---------- */
+.go-start{background:var(--c-surface);padding:56px 0 64px}
+.go-start:focus{outline:none}
+.go-start .st-h1{font-size:clamp(30px,4.4vw,46px)}
+@media (min-width:900px){.go-start{padding:88px 0 96px}}
+
+/* ---------- Questions ---------- */
+.go-qa{display:grid;max-width:820px;border-top:1px solid var(--c-line)}
+.go-qa details{border-bottom:1px solid var(--c-line)}
+.go-qa summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:14px 0;cursor:pointer;list-style:none;font:600 17px/1.35 var(--f-text);color:var(--c-heading)}
+.go-qa summary::-webkit-details-marker{display:none}
+.go-qa summary .ic{flex:none;width:22px;height:22px;transition:transform var(--t-ui,.15s) var(--ease-out)}
+.go-qa details[open] summary .ic{transform:rotate(180deg)}
+.go-qa .ans p{margin:0 0 18px;max-width:65ch;font-size:16px;line-height:1.6;color:var(--c-text)}
+
+/* ---------- The last word ---------- */
+.go-final{padding:64px 0 120px;text-align:center}
+.go-final .wrap{display:grid;gap:16px;justify-items:center}
+.go-final .h2{margin:0;font-size:clamp(30px,4vw,48px)}
+.go-final .lead{margin:0;max-width:30em}
+.go-cta-2{min-height:58px;padding:0 36px;font-size:18px}
+.go-q{margin:4px 0 0;font-size:15px;color:var(--c-text-2)}
+.go-q a{color:var(--c-accent-text);text-decoration:underline;text-underline-offset:2px}
+@media (max-width:599px){.go-cta-2{width:100%}}
+@media (min-width:900px){.go-final{padding:96px 0 112px}}
+
+/* ---------- The phone's bar (site.css: .sticky-bar, hidden from 900px) ---------- */
+.go-sticky .btn{min-height:54px;font-size:17px}
+
+@media (prefers-reduced-motion:reduce){.go-qa summary .ic{transition:none}}

@@ -148,7 +148,7 @@ export function publicPlan(plan) {
 const META_KEYS = ["first_name", "business", "phone", "runs", "software", "visit", "lead_id", "consent_email", "consent_phone", "notice_version", "page",
   "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"];
 
-export function sessionParams({ plan, billing, profiles, buyer, visit, leadId, origin, now = Date.now(), settings = SETTINGS, tax = false }) {
+export function sessionParams({ plan, billing, profiles, buyer, visit, leadId, origin, now = Date.now(), settings = SETTINGS, tax = false, returnPath = "/start" }) {
   const n = plan.mode === "payment" ? 1 : Math.max(1, Math.min(settings.maxProfiles, Number(profiles) || 1));
   const items = [];
   if (plan.mode === "payment") {
@@ -177,10 +177,12 @@ export function sessionParams({ plan, billing, profiles, buyer, visit, leadId, o
     customer_email: buyer.email,
     client_reference_id: visit || undefined,
     success_url: `${origin}/start/welcome?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/start?canceled=1`,
+    // Stripe's Back link: the page the buyer bought on (/start, or the cold email page's checkout section)
+    cancel_url: `${origin}${returnPath}?canceled=1${returnPath === "/start" ? "" : "#start"}`,
     // Needs the Terms of Service address in Stripe: Settings > Business > Public details (checkout/README.md)
     consent_collection: { terms_of_service: "required" },
-    custom_text: { submit: { message: renewalText(plan, billing, n, settings) } },
+    custom_text: { submit: { message: renewalText(plan, billing, n, settings) },
+      ...(settings.afterPay ? { after_submit: { message: settings.afterPay } } : {}) },
     expires_at: Math.floor(now / 1000) + Math.max(30, settings.sessionMinutes) * 60,
     after_expiration: { recovery: { enabled: true } },
     allow_promotion_codes: settings.allowPromotionCodes ? true : undefined,

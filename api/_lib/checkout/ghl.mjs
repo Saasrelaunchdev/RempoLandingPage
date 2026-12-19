@@ -163,16 +163,17 @@ export async function handOffPurchase(cfg, p) {
   return { contactId: c.id };
 }
 
-// An expired, unpaid checkout of someone who agreed to email -> the contact with the abandoned tag and the recovery link,
-// unless they already paid. -> { contactId, skipped? }
-export async function handOffAbandoned(cfg, p) {
+// An expired, unpaid checkout of someone who agreed to email -> the contact with the abandoned tag and the link back to
+// their checkout, filled in (reminder.mjs: the site's own /start or /go link, the one their reminder email holds; Stripe's
+// recovery link when there is none), unless they already paid. -> { contactId, skipped? }
+export async function handOffAbandoned(cfg, p, link = p.recoveryUrl) {
   const c = await upsertContact(cfg, { firstName: p.firstName, email: p.email, phone: p.phone, business: p.business,
-    fields: { recovery_url: p.recoveryUrl, plan: p.planLabel, business: p.business } });
+    fields: { recovery_url: link, plan: p.planLabel, business: p.business } });
   if (c.tags.includes(cfg.paidTag)) return { contactId: c.id, skipped: "already paid" };
   await addTags(cfg, c.id, [cfg.abandonedTag, p.landing && `rempo-from-${p.landing}`].filter(Boolean));
   await addNote(cfg, c.id, [
     `Started a checkout on rempo.io and did not finish it: ${p.planLabel}${p.billing && p.billing !== "once" ? `, ${p.billing}` : ""}`,
-    p.recoveryUrl ? `Their checkout, ready to finish (valid 30 days): ${p.recoveryUrl}` : "",
+    link ? `Their checkout, filled in and ready to finish: ${link}` : "",
     `Business: ${p.business || "(not given)"}. Agreed to email: yes${p.livemode ? "" : ". TEST MODE"}`,
     cameFrom(p)
   ].filter(Boolean).join("\n"));

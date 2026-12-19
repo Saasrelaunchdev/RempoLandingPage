@@ -279,21 +279,13 @@ test("consent: no choice yet, declined, allowed, or Global Privacy Control, noth
   }
 });
 
-test("keyboard and screen readers: skip link first, a named calendar section, and the transcript opens with Enter", async () => {
+test("keyboard and screen readers: skip link first, a named calendar section, and no transcript (the owner had it removed)", async () => {
   const { ctx, page } = await open(PAGE, { opts: PC });
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Skip to content", "the first stop is not the skip link");
   assert.equal((await page.textContent("#cal-h")).trim(), "Pick a time for your setup call");
   assert.equal(await page.locator("#setup-call").getAttribute("aria-labelledby"), "cal-h");
-  const summary = page.locator(".wl-tx summary");
-  assert.ok(await page.locator(".wl-tx-body").isHidden(), "the transcript starts open");
-  await summary.focus();
-  await page.keyboard.press("Enter");
-  await until(() => page.locator(".wl-tx-body").isVisible(), "the transcript to open");
-  const words = await page.textContent(".wl-tx-body");
-  assert.match(words, /^\s*Hey, it's Sam\./, "the transcript's start");
-  assert.match(words, /Pick a time in the calendar below this video\./);
-  assert.match(words, /Talk soon\. Bye-bye\.\s*$/, "the transcript's end");
+  assert.equal(await page.getByText("Read the transcript").count(), 0, "the transcript is back on the page");
   await ctx.close();
 });
 
@@ -385,12 +377,15 @@ test("the details wait for the calendar, and the calendar for the details: a lat
 const day = (d, hours) => ({ date: d, slots: hours.map((h) => `${d}T${String(h).padStart(2, "0")}:00:00-06:00`) });
 const TIMES = { ready: true, minutes: 30, timezone: "America/Chicago", days: [day("2099-12-18", [8, 9, 10, 14]), day("2099-12-19", [11, 15])] };
 const CT = { ...PHONE, timezoneId: "America/Chicago" };
-// Answers /api/setup-call: the open times, and the bookings (recorded); book(body) -> [status, answer]
-function setupApi(posts, book = (b) => [200, { booked: true, startTime: b.startTime }], times = () => TIMES) {
+// Answers /api/setup-call: the open times, the bookings (recorded), and the call this checkout already booked (none,
+// unless the test says); book(body) -> [status, answer]
+function setupApi(posts, book = (b) => [200, { booked: true, startTime: b.startTime }], times = () => TIMES, booked = () => ({ booked: null })) {
   return (route) => {
     const r = route.request();
     if (r.method() === "POST") { const b = JSON.parse(r.postData()); posts.push(b); const [status, body] = book(b); return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }); }
-    assert.equal(new URL(r.url()).searchParams.get("timezone"), "America/Chicago", "the visitor's own time zone");
+    const q = new URL(r.url()).searchParams;
+    if (q.has("session")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(booked(q.get("session"))) });
+    assert.equal(q.get("timezone"), "America/Chicago", "the visitor's own time zone");
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(times()) });
   };
 }
@@ -423,6 +418,21 @@ test("after paying, the buyer picks a day and a time and books it: no form, no G
   await page.locator("[data-booked]").waitFor();
   assert.match(await page.textContent("[data-booked-when]"), /Saturday, December 19 at 3:00 PM/);
   assert.equal(posts.length, 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// The onboarding email links back to this page (owner, 2026-12-19): opened from it in a new tab, nothing kept in the
+// tab, the call the buyer already booked shows instead of the picker, and nothing is booked again
+test("back from the onboarding email, in a new tab: the call already booked shows, not the picker", async () => {
+  const posts = [], asked = [];
+  const { ctx, page, errors } = await open(`${PAGE}?session_id=cs_live_e2eEmailBack0001`, { opts: CT, session: BOUGHT,
+    setup: setupApi(posts, undefined, undefined, (s) => { asked.push(s); return { booked: { startTime: "2099-12-19T15:00:00-06:00" } }; }) });
+  await page.locator("[data-booked]").waitFor();
+  assert.match(await page.textContent("[data-booked-when]"), /Saturday, December 19 at 3:00 PM \(Central Standard Time\)/);
+  assert.deepEqual(asked, ["cs_live_e2eEmailBack0001"], "the page asks once, with its checkout");
+  assert.ok(await page.locator("[data-pick]").isHidden(), "the picker is still shown");
+  assert.equal(posts.length, 0, "something was booked again");
   assert.deepEqual(errors, []);
   await ctx.close();
 });

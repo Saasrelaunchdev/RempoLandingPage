@@ -164,3 +164,30 @@ test("the health report says whether the token reaches the setup call's calendar
   const ok = await call(checkout, req({ url: "/api/checkout?health=1" }));
   assert.deepEqual(ok.data.setupCall, { ok: true, calendarId: CAL, daysWithOpenTimes: 2 });
 });
+
+// A buyer back from the onboarding email (it links to their thank-you page: owner, 2026-12-19), or in a second tab, sees
+// the call they booked instead of the picker. The answer holds the time only, and is never cached.
+test("GET ?session: the call this checkout's buyer already booked, or none; only for this site's finished checkouts", async () => {
+  env();
+  const future = { id: "appt_9", calendarId: CAL, startTime: "2099-12-18T08:00:00-06:00", endTime: "2099-12-18T08:30:00-06:00", appointmentStatus: "confirmed" };
+  const ask = () => call(setupCall, req({ url: "/api/setup-call?session=cs_test_a1PaidSession0001" }));
+  stub([stripeSession(), upsert, appointments([future])]);
+  let r = await ask();
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data, { booked: { startTime: "2099-12-18T08:00:00-06:00" } }, "the time and nothing about the buyer");
+  assert.equal(r.headers["cache-control"], "no-store", "it belongs to one buyer: never cached");
+  stub([stripeSession(), upsert, appointments([{ ...future, calendarId: "another-calendar" }])]);
+  assert.deepEqual((await ask()).data, { booked: null }, "only a call on the setup calendar counts");
+  // Nothing to show is { booked: null }, never an error the browser would report: an unfinished checkout, another site's
+  stub([stripeSession(SESSION({ status: "open" })), upsert, appointments([future])]);
+  assert.deepEqual((await ask()).data, { booked: null }, "an unfinished checkout shows nothing");
+  stub([stripeSession(SESSION({ metadata: { source: "someone-else" } })), upsert, appointments([future])]);
+  assert.deepEqual((await ask()).data, { booked: null }, "only this site's checkouts");
+  env({ GHL_TOKEN: undefined });
+  assert.deepEqual((await ask()).data, { booked: null, unknown: true }, "GoHighLevel not connected");
+  env();
+  assert.equal((await call(setupCall, req({ url: "/api/setup-call?session=../../x" }))).status, 400);
+  // GoHighLevel down: the page shows the picker, as before
+  stub([stripeSession(), [at("services.leadconnectorhq.com", "/contacts/upsert", "POST"), () => ({ status: 503, body: { message: "down" } })]]);
+  assert.deepEqual((await ask()).data, { booked: null, unknown: true });
+});

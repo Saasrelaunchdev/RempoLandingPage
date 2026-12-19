@@ -1,11 +1,11 @@
-// The buyer's next step once they have paid: the founder's onboarding link (ONBOARDING_URL, a GoHighLevel form or
-// booking page), filled in with the buyer's details. The Stripe webhook emails it to the buyer through Resend, once per
-// purchase. (The thank-you page, /start/welcome, showed it too until 2026-12-12; at the owner's request it now books the
-// setup call, with Sam's welcome video.) It is the same for a buyer from the landing page and one from the Meta ads
-// page: both buy on /start.
+// The buyer's onboarding email: once they have paid, the Stripe webhook emails them the link to their own thank-you page
+// (/start/welcome?session_id=..., the page Stripe sends them to), where they pick a time for the setup call. A buyer who
+// was never sent there, or left before booking, books from the email later; one who booked sees their call there. Owner,
+// 2026-12-19: "the same onboarding link", so the email works with nothing more set up than Resend. (Until then it sent the
+// founder's GoHighLevel onboarding link, ONBOARDING_URL, which is no longer used.) The same email for every buyer,
+// whichever page they bought from.
 //
 // Settings, Vercel environment variables:
-//   ONBOARDING_URL         the founder's onboarding link (https://...)
 //   RESEND_API_KEY         the Resend key the lead forms already use
 //   LEAD_NOTIFY_FROM       the lead forms' sender, on the domain verified in Resend. The onboarding email goes out as
 //                          "Rempo" from the support address (SETTINGS.supportEmail) when it is on that same domain,
@@ -17,21 +17,12 @@ import { EMAIL } from "../lead-fields.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
 
-// The onboarding link with the buyer's details added (SETTINGS.onboardingPrefill), so the form opens filled in.
-// Parameters the founder put in the link are kept. -> the link, or null without a valid ONBOARDING_URL
-export function onboardingLink(details) {
-  const base = env("ONBOARDING_URL");
-  if (!/^https:\/\/[^\s]+$/i.test(base)) return null;
-  try {
-    const u = new URL(base);
-    for (const [param, key] of Object.entries(SETTINGS.onboardingPrefill)) {
-      const v = details[key];
-      if (v && !u.searchParams.has(param)) u.searchParams.set(param, v);
-    }
-    return u.toString();
-  } catch {
-    return null;
-  }
+// The buyer's own thank-you page: the address Stripe sends them to after paying (success_url), so the email and the
+// redirect lead to the same place. -> the link, or null without a checkout id
+export function setupPageLink(origin, sessionId) {
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(String(sessionId || ""))) return null;
+  const base = /^https:\/\/[^/\s]+$/.test(String(origin || "")) ? origin : "https://rempo.io";
+  return `${base}/start/welcome?session_id=${encodeURIComponent(sessionId)}`;
 }
 
 /* ---------- The email's settings ---------- */
@@ -73,6 +64,30 @@ export function onboardingEmailNotReady(cfg) {
   }
 }
 
+// For /api/checkout?health=1: is the sender's domain verified in Resend? Buyers' inboxes take mail only from a verified
+// domain. -> { domain, status: "verified" | "pending" | "not_started" | "failure" | "not-added" } or { domain, unknown }
+// when the key may only send (Resend's "sending access" keys cannot list domains)
+export async function senderDomain(cfg, { timeoutMs = 5000 } = {}) {
+  const address = addressOf(cfg.from);
+  if (!cfg.key || !address) return null;
+  const domain = domainOf(address);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch("https://api.resend.com/domains", { headers: { authorization: `Bearer ${cfg.key}`, accept: "application/json" }, signal: ctrl.signal });
+    if (r.status === 401 || r.status === 403) return { domain, unknown: "the Resend key can only send, so it cannot see the domains: check Resend > Domains" };
+    if (!r.ok) return { domain, unknown: `Resend answered HTTP ${r.status}` };
+    const list = ((await r.json()) || {}).data || [];
+    // The sender's own domain, or the domain it sends under (mail.rempo.io covers nothing else, rempo.io covers rempo.io)
+    const hit = list.find((d) => d && String(d.name).toLowerCase() === domain);
+    return { domain, status: hit ? String(hit.status || "unknown") : "not-added" };
+  } catch (e) {
+    return { domain, unknown: `Resend did not answer (${String(e && e.message).slice(0, 80)})` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /* ---------- The email ---------- */
 const html = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -88,34 +103,44 @@ export function setupAsk(p) {
   return (PLANS[p.plan] && PLANS[p.plan].setupAsk) || PLANS["done-for-you"].setupAsk;
 }
 
-// -> { subject, text, html }. origin: the site's address, for the billing policy link.
+// What to have ready for the setup call: the thank-you page's list, the same words. The Jumpstart works on the Google
+// profile alone, so it needs only the first.
+export const READY = ["Access to your Google Business Profile", "The login to the job software you already use",
+  "If someone at your office runs the system for you, bring them along"];
+const readyFor = (p) => (PLANS[p.plan] && PLANS[p.plan].mode === "payment" ? READY.slice(0, 1) : READY);
+
+// -> { subject, text, html }. link: the buyer's thank-you page (setupPageLink); origin: the site's address, for the billing
+// policy link.
 export function onboardingEmail(p, { link, origin = "https://rempo.io", support = SETTINGS.supportEmail } = {}) {
   const hello = p.firstName ? `Hi ${p.firstName},` : "Hi,";
-  const subject = `${p.livemode ? "" : "[TEST] "}You're in${p.firstName ? `, ${p.firstName}` : ""}: start your Rempo setup`.slice(0, 160);
+  const subject = `${p.livemode ? "" : "[TEST] "}You're in${p.firstName ? `, ${p.firstName}` : ""}: book your Rempo setup call`.slice(0, 160);
   const test = p.livemode ? "" : "Test mode: no real money was charged.";
   const thanks = `Thanks for choosing Rempo. Your plan: ${planLine(p)}. Your receipt comes from Stripe in a separate email.`;
-  const next = `${setupAsk(p)} It starts here, with your details filled in:`;
+  const next = `${setupAsk(p)} We do it together on a ${SETTINGS.setupCall.minutes}-minute setup call. Pick a time that suits you; if you already booked one, the page shows it.`;
   const billing = `${origin}/legal/billing`;
   const help = `Questions? Reply to this email, or write to ${support}.`;
   const manage = "To manage or cancel your plan, see our billing and cancellation policy:";
-  const text = [test, hello, thanks, `Your next step: setup. ${next}`, `Start my setup: ${link}`, help, `${manage} ${billing}`, "Rempo"]
+  const ready = `What to have ready for the call:\n${readyFor(p).map((r) => `- ${r}`).join("\n")}`;
+  const text = [test, hello, thanks, `Your next step: the setup call. ${next}`, `Pick a time for my setup call: ${link}`, ready, help, `${manage} ${billing}`, "Rempo"]
     .filter(Boolean).join("\n\n");
   const link_ = (href, label) => `<a href="${html(href)}" style="color:#0057b3">${html(label)}</a>`;
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${html(subject)}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#040f22">
-<div style="display:none;max-height:0;overflow:hidden">Your next step: setup, with your details filled in.</div>
+<div style="display:none;max-height:0;overflow:hidden">Your next step: pick a time for your setup call.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;border:1px solid #eaeff6">
 <tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:bold;color:#1a5cf0">Rempo</td></tr>
 <tr><td style="padding:8px 28px 28px;font-size:16px;line-height:1.55">
 ${test ? `<p style="margin:0 0 16px;padding:10px 12px;background:#fff4e5;border-radius:6px;color:#8a4b00;font-size:14px;font-weight:bold">${html(test)}</p>` : ""}
 <p style="margin:0 0 16px">${html(hello)}</p>
 <p style="margin:0 0 16px">${html(thanks)}</p>
-<h1 style="margin:24px 0 8px;font-size:20px;line-height:1.3">Your next step: setup</h1>
+<h1 style="margin:24px 0 8px;font-size:20px;line-height:1.3">Your next step: the setup call</h1>
 <p style="margin:0 0 20px">${html(next)}</p>
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:10px;background:#1a5cf0">
-<a href="${html(link)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:10px">Start my setup</a>
+<a href="${html(link)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:10px">Pick a time for my setup call</a>
 </td></tr></table>
 <p style="margin:16px 0 0;font-size:13px;color:#4a5568">Or open this link: <a href="${html(link)}" style="color:#0057b3;word-break:break-all">${html(link)}</a></p>
+<h2 style="margin:28px 0 8px;font-size:16px">What to have ready for the call</h2>
+<ul style="margin:0;padding:0 0 0 20px">${readyFor(p).map((r) => `<li style="margin:0 0 6px">${html(r)}</li>`).join("")}</ul>
 <p style="margin:28px 0 0;font-size:14px;color:#4a5568">Questions? Reply to this email, or write to ${link_(`mailto:${support}`, support)}.</p>
 <p style="margin:8px 0 0;font-size:14px;color:#4a5568">To manage or cancel your plan, see our ${link_(billing, "billing and cancellation policy")}.</p>
 </td></tr></table></body></html>`;
@@ -127,7 +152,7 @@ ${test ? `<p style="margin:0 0 16px;padding:10px 12px;background:#fff4e5;border-
 export async function sendOnboardingEmail(cfg, p, { link, origin, timeoutMs = 6000 } = {}) {
   if (!cfg.canSend) throw new Error(onboardingEmailNotReady(cfg) || "the onboarding email cannot be sent");
   if (!p.email || !EMAIL.test(p.email)) throw new Error("the buyer gave no usable email address");
-  if (!link) throw new Error("ONBOARDING_URL is not set in Vercel, so there is no setup link to send");
+  if (!link) throw new Error("there is no link to the buyer's thank-you page (the checkout has no id)");
   const msg = onboardingEmail(p, { link, origin });
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
