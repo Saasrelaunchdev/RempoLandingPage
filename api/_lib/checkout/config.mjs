@@ -81,10 +81,10 @@ export const SETTINGS = {
   // Until the business and its attorney settle the terms, no guarantee is shown anywhere.
   guarantee: null,
   supportEmail: "support@rempo.io", // the same mailbox as legal-src/settings.mjs (emails.support)
-  // The postal address the checkout reminder email ends with (CAN-SPAM asks a commercial email for one). Needed from the
-  // business, the same as legal-src/settings.mjs (address), which the legal pages read: the two are set together. Until
-  // then the reminder ends with "Rempo, rempo.io".
-  postalAddress: null,
+  // The postal address the checkout reminder email ends with (CAN-SPAM asks a commercial email for one): the owner's, as
+  // in Stripe (2026-12-19), the same as legal-src/settings.mjs (address), which the legal pages read, and
+  // meta/content/site.mjs (postalAddress), which the prospect emails read. The three are changed together.
+  postalAddress: "387 North Street, Pescadero, CA 94060",
   // The setup call, booked on the thank-you page (owner, 2026-12-17): the founder's GoHighLevel calendar "Launch Call –
   // Onboarding" in the "Rempo" sub-account. The page shows its open times and books the chosen one for the buyer's
   // contact (api/setup-call.mjs). widget: the same calendar's booking page on the branded domain, which the page shows

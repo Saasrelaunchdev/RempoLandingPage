@@ -12,8 +12,9 @@ export default {
   city: "San Diego, California",
 
   // The mailing address for legal notices and the postal address commercial email must carry (CAN-SPAM).
-  // A PO box or a commercial mail receiving agency works. Until set, notices go by email only.
-  address: null,
+  // A PO box or a commercial mail receiving agency works. Until set, notices go by email only. The owner's, as in Stripe
+  // (2026-12-19); the same as meta/content/site.mjs (postalAddress) and api/_lib/checkout/config.mjs (postalAddress).
+  address: "387 North Street, Pescadero, CA 94060",
 
   site: "rempo.io",
   siteUrl: "https://rempo.io",
