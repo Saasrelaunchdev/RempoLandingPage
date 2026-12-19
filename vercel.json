@@ -32,7 +32,8 @@
     { "source": "/case-studies/:slug/", "destination": "/api/case-study?slug=:slug" },
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/start", "destination": "/start/index.html" },
-    { "source": "/start/welcome", "destination": "/start/welcome/index.html" }
+    { "source": "/start/welcome", "destination": "/start/welcome/index.html" },
+    { "source": "/go", "destination": "/go/index.html" }
   ],
   "headers": [
     {
@@ -75,6 +76,16 @@
     },
     {
       "source": "/start(/.*)?",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "X-Frame-Options", "value": "DENY" }
+      ]
+    },
+    {
+      "source": "/go(/.*)?",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },

@@ -4,6 +4,10 @@
 //                                   in the visitor's time zone: { ready: true, minutes, timezone, days: [{ date, slots }] }.
 //                                   { ready: false } when GoHighLevel cannot be asked (the page then shows GoHighLevel's
 //                                   own booking page instead). Nothing about anyone: the same for every visitor.
+//   GET ?session=cs_...             the call already booked for this checkout's buyer, if any: { booked: { startTime } }
+//                                   or { booked: null }. The thank-you page asks when it opens, so a buyer who comes
+//                                   back from the onboarding email (or a second tab) sees their call instead of the
+//                                   picker (owner, 2026-12-19). Only the time, never anything else about the buyer.
 //   POST { sessionId, startTime }   books that time for the buyer of this checkout: the Stripe session must be this
 //                                   site's and finished (paid, or a bank payment clearing). The buyer is the GoHighLevel
 //                                   contact the webhook hands off (matched by email or phone; made now if the webhook has
@@ -39,6 +43,7 @@ export default async function handler(req, res) {
 /* ---------- GET: the open times ---------- */
 async function times(req, res) {
   const q = new URL(req.url || "/", "http://local").searchParams;
+  if (q.has("session")) return booking(res, str(q.get("session"), 220));
   const timezone = timeZone(q.get("timezone") || "");
   if (!timezone) return send(res, 400, { error: "timezone: an IANA time zone, like America/Chicago" });
   const ghl = ghlConfig();
@@ -52,6 +57,47 @@ async function times(req, res) {
   }
 }
 
+/* ---------- The buyer of a finished checkout this site opened ---------- */
+// -> { ghl, s, buyer } or { status, error, fallback }
+async function paidBuyer(sessionId) {
+  const ghl = ghlConfig(), cfg = stripeConfig();
+  if (!ghl.ok || !cfg.ok) return { status: 503, error: "unavailable", fallback: true };
+  let r;
+  try { r = await stripe(cfg, "GET", `/v1/checkout/sessions/${encodeURIComponent(sessionId)}`); } catch (e) {
+    console.error("setup call: Stripe did not answer:", e && e.message);
+    return { status: 502, error: "unavailable", fallback: true };
+  }
+  if (r.status === 404) return { status: 404, error: "not found" };
+  if (r.status !== 200 || !r.data) {
+    console.error("setup call: the checkout could not be read:", r.status, stripeError(r));
+    return { status: 502, error: "unavailable", fallback: true };
+  }
+  const s = r.data, m = s.metadata || {};
+  if (m.source !== SOURCE) return { status: 404, error: "not found" };
+  if (s.status !== "complete") return { status: 403, error: "not-paid" };
+  const buyer = { firstName: str(m.first_name, 100), email: str((s.customer_details && s.customer_details.email) || s.customer_email, 254),
+    phone: str(m.phone, 40), business: str(m.business, 200) };
+  return { ghl, s, buyer };
+}
+
+/* ---------- GET ?session=: the call this buyer already booked ---------- */
+// Anything but a booked call is { booked: null }: a checkout not finished, another site's, or GoHighLevel not reachable
+// all leave the page showing the picker (or its fallback) as before, with nothing for the browser to report as an error
+async function booking(res, sessionId) {
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return send(res, 400, { error: "invalid request" });
+  const found = await paidBuyer(sessionId);
+  if (found.error) return send(res, 200, { booked: null, ...(found.fallback ? { unknown: true } : {}) });
+  try {
+    // The contact the webhook hands off (made now if the webhook has not run yet, as booking would)
+    const contact = await upsertContact(found.ghl, found.buyer);
+    const call = await bookedCall(found.ghl, contact.id);
+    return send(res, 200, { booked: call ? { startTime: call.startTime } : null });
+  } catch (e) {
+    console.error("setup call: the booking could not be looked up:", e && e.message);
+    return send(res, 200, { booked: null, unknown: true });
+  }
+}
+
 /* ---------- POST: book a time for this checkout's buyer ---------- */
 async function book(req, res) {
   if (!sameOrigin(req)) return send(res, 403, { error: "forbidden" });
@@ -61,24 +107,9 @@ async function book(req, res) {
   if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sessionId) || !startTime) return send(res, 400, { error: "invalid request" });
   if (Date.parse(startTime) <= Date.now()) return send(res, 409, { error: "taken" });
 
-  const ghl = ghlConfig(), cfg = stripeConfig();
-  if (!ghl.ok || !cfg.ok) return send(res, 503, { error: "unavailable", fallback: true });
-  let r;
-  try { r = await stripe(cfg, "GET", `/v1/checkout/sessions/${encodeURIComponent(sessionId)}`); } catch (e) {
-    console.error("setup call: Stripe did not answer:", e && e.message);
-    return send(res, 502, { error: "unavailable", fallback: true });
-  }
-  if (r.status === 404) return send(res, 404, { error: "not found" });
-  if (r.status !== 200 || !r.data) {
-    console.error("setup call: the checkout could not be read:", r.status, stripeError(r));
-    return send(res, 502, { error: "unavailable", fallback: true });
-  }
-  const s = r.data, m = s.metadata || {};
-  if (m.source !== SOURCE) return send(res, 404, { error: "not found" });
-  if (s.status !== "complete") return send(res, 403, { error: "not-paid" });
-
-  const buyer = { firstName: str(m.first_name, 100), email: str((s.customer_details && s.customer_details.email) || s.customer_email, 254),
-    phone: str(m.phone, 40), business: str(m.business, 200) };
+  const found = await paidBuyer(sessionId);
+  if (found.error) return send(res, found.status, { error: found.error, ...(found.fallback ? { fallback: true } : {}) });
+  const { ghl, s, buyer } = found;
   try {
     const contact = await upsertContact(ghl, buyer);
     const already = await bookedCall(ghl, contact.id);

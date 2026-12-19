@@ -109,7 +109,10 @@ test("2026-12-01: every paid buyer is emailed their setup link by the site, and 
   has(hook, /handOffPurchase\(/, "api/stripe-webhook.mjs no longer hands the buyer to GoHighLevel");
   const mail = read("api/_lib/checkout/onboarding.mjs");
   has(mail, /"idempotency-key": `onboarding-\$\{p\.sessionId\}`/, "the onboarding email lost its once-per-purchase key");
-  has(mail, /Start my setup/, "the onboarding email lost its Start my setup button");
+  // Its button opens the buyer's own thank-you page, where the setup call is booked: "the same onboarding link" as the
+  // redirect after paying (owner, 2026-12-19; until then it opened the founder's GoHighLevel link, ONBOARDING_URL)
+  has(mail, /Pick a time for my setup call/, "the onboarding email lost its button to book the setup call");
+  has(hook, /const link = setupPageLink\(origin, p\.sessionId\);/, "api/stripe-webhook.mjs no longer emails the buyer the link to their thank-you page");
   has(read("checkout/checkout.sql"), /onboarding_email_at/, "checkout/checkout.sql no longer remembers that the buyer was emailed");
   // The thank-you page said the link was emailed too until 2026-12-12, when the owner had it book the setup call instead
   // Both pages: Get started goes to /start by itself once the checkout is open, the call form (or no link) until then
@@ -316,7 +319,8 @@ test("2026-12-12: the thank-you page books the setup call: \"You're in.\", Sam's
     assert.ok(main.includes(line), `start/welcome/index.html: "${line}" is gone`);
   }
   hasNot(main.replace(/<!--[^]*?-->/g, ""), /monthly report/i, "start/welcome/index.html: the monthly report is on the page, but the owner left it out (only Done For You lists it)");
-  has(main, /<details class="wl-tx">\s*<summary><span>Read the transcript<\/span>/, "start/welcome/index.html: the transcript is gone");
+  // "Read the transcript" left the page at the owner's request (2026-12-19): the captions are burned into the video
+  hasNot(main.replace(/<!--[^]*?-->/g, ""), /Read the transcript|class="wl-tx/, "start/welcome/index.html: the transcript is back, but the owner had it removed (2026-12-19)");
   has(page, /<a href="\/legal\/privacy-choices#choices">Cookie settings<\/a>/, "start/welcome/index.html: the footer lost Cookie settings");
   // Nothing about the buyer, and no second action
   hasNot(page, /data-onboarding|data-emailed|data-email|data-first|data-plan|Start my setup/,
@@ -365,7 +369,7 @@ test("2026-12-17: the setup call is booked on the page by picking a time and con
   assert.ok(fns.includes("api/setup-call.mjs"), "vercel.json: the function api/setup-call.mjs is gone");
   const api = read("api/setup-call.mjs");
   has(api, /const already = await bookedCall\(ghl, contact\.id\);\s*if \(already\)/, "api/setup-call.mjs books a second call for the same buyer");
-  has(api, /if \(s\.status !== "complete"\) return send\(res, 403/, "api/setup-call.mjs books for a checkout that was not finished");
+  has(api, /if \(s\.status !== "complete"\) return \{ status: 403/, "api/setup-call.mjs books for a checkout that was not finished");
   has(api, /if \(m\.source !== SOURCE\)/, "api/setup-call.mjs books for other sales on the Stripe account");
   hasNot(api, /send\(res, 200, \{[^}]*(email|phone|firstName|business|contact)/, "api/setup-call.mjs answers with the buyer's details");
 });
@@ -393,4 +397,78 @@ test("2026-12-18: the VSL's prices are the ones that stay: $149 a month per loca
     assert.ok(html.includes(line), `${page}: the cost answer is not the VSL's prices`);
     hasNot(html, /\$297 a month|\$497|\$2,970|Engine software/, `${page}: an old price or Engine software is back`);
   }
+});
+
+test("2026-12-18: the checkout goes live monthly only: $149 a month with the $297 setup shown waived, no yearly choice, no add-on", async () => {
+  const { buildCatalog } = await import("../../api/_lib/checkout/stripe.mjs");
+  const { SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
+  const { priceSummary } = await import("../../assets/checkout-shared.mjs");
+  const p = (key, amount, interval) => ({ id: `price_${key}`, lookup_key: key, unit_amount: amount, currency: "usd", type: interval ? "recurring" : "one_time",
+    ...(interval ? { recurring: { interval, interval_count: 1 } } : {}), product: { name: "Done For You", active: true } });
+  // The two prices in Stripe's live mode (checkout/README.md): nothing else
+  const { plans, problems } = buildCatalog({ rempo_dfy_monthly: p("rempo_dfy_monthly", 14900, "month"), rempo_dfy_setup: p("rempo_dfy_setup", 29700) });
+  assert.deepEqual(problems, [], "the two live prices are refused");
+  const plan = plans["done-for-you"];
+  assert.ok(plan && plan.monthly && !plan.annual && !plan.bump, "Done For You is not offered monthly alone");
+  const s = priceSummary(plan, "monthly", 1, SETTINGS);
+  assert.equal(s.today, 14900, "a monthly-only buyer pays something other than $149 today");
+  assert.equal(s.setupWaived, 29700, "the $297 setup fee no longer shows as waived");
+  // /start shows the Monthly/Yearly choice only when the plan has both prices
+  has(read("start/start.mjs"), /const both = plan\.mode === "subscription" && plan\.monthly && plan\.annual;\s*show\(\$\("#g-billing"\), both\)/,
+    "start/start.mjs: the Monthly/Yearly choice shows without a yearly price");
+});
+
+test("2026-12-19: the onboarding email links to the buyer's own thank-you page, which shows a call already booked; Stripe's page says what comes next", async () => {
+  const mail = read("api/_lib/checkout/onboarding.mjs");
+  has(mail, /export function setupPageLink\(origin, sessionId\)/, "api/_lib/checkout/onboarding.mjs: the link to the buyer's thank-you page is gone");
+  has(mail, /\$\{base\}\/start\/welcome\?session_id=\$\{encodeURIComponent\(sessionId\)\}/, "the onboarding email's link is no longer the thank-you page Stripe sends the buyer to");
+  has(read("api/stripe-webhook.mjs"), /const link = setupPageLink\(origin, p\.sessionId\);/, "api/stripe-webhook.mjs no longer emails the link to the buyer's thank-you page");
+  hasNot(read("api/stripe-webhook.mjs"), /onboardingLink\(|ONBOARDING_URL/, "the founder's onboarding link (ONBOARDING_URL) is back in the email");
+  const { setupPageLink } = await import("../../api/_lib/checkout/onboarding.mjs");
+  assert.equal(setupPageLink("https://rempo.io", "cs_live_a1PaidSession0001"), "https://rempo.io/start/welcome?session_id=cs_live_a1PaidSession0001");
+  // Opened again (from the email, a new tab): the call already booked, not the picker
+  has(read("start/welcome.mjs"), /fetch\(`\/api\/setup-call\?session=\$\{encodeURIComponent\(SESSION\)\}`/, "start/welcome.mjs no longer looks for a call already booked");
+  const api = read("api/setup-call.mjs");
+  has(api, /if \(q\.has\("session"\)\) return booking\(res,/, "api/setup-call.mjs no longer answers which call a buyer already booked");
+  has(api, /send\(res, 200, \{ booked: call \? \{ startTime: call\.startTime \} : null \}\)/, "api/setup-call.mjs answers more than the booked time");
+  // Under Stripe's pay button
+  const { SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
+  assert.match(SETTINGS.afterPay || "", /bring you back to rempo\.io to pick a time for your setup call/, "the line under Stripe's pay button is gone");
+  has(read("api/_lib/checkout/stripe.mjs"), /after_submit: \{ message: settings\.afterPay \}/, "the checkout no longer puts that line under Stripe's pay button");
+});
+
+test("2026-12-19: an unfinished checkout tells the team, and reminds the buyer once when they agreed to email, with a link that reopens it filled in", () => {
+  const hook = read("api/stripe-webhook.mjs");
+  has(hook, /const reminder = await sendReminder\(p, \{ link \}\);\s*await notifyAbandoned\(p, \{ reminder, link \}\);/, "api/stripe-webhook.mjs no longer reminds the buyer and tells the team about an unfinished checkout");
+  has(hook, /\(prior && prior\.email_paid_elsewhere\) \|\| await paidSince\(cfg, p\)/, "an unfinished checkout's buyer who has paid since would be reminded");
+  const rem = read("api/_lib/checkout/reminder.mjs");
+  has(rem, /if \(!p\.consentEmail \|\| !p\.email \|\| !EMAIL\.test\(p\.email\)\) return \{ status: "not-asked" \};/, "the reminder goes to buyers who did not tick the email box");
+  has(rem, /"idempotency-key": `reminder-\$\{p\.sessionId\}`/, "the reminder lost its once-per-checkout key");
+  has(rem, /Reply \\"stop\\" and we won't email you about it again\./, "the reminder lost its opt-out line");
+  has(read("api/checkout.mjs"), /if \(q\.get\("resume"\)\) return resume\(res, q\.get\("resume"\)\);/, "/api/checkout no longer gives an unfinished checkout's answers back");
+  has(read("start/start.mjs"), /fetch\(`\/api\/checkout\?resume=\$\{encodeURIComponent\(RESUME\)\}`/, "/start no longer reopens an unfinished checkout filled in");
+  has(read("api/_lib/checkout/notify.mjs"), /export async function notifyAbandoned\(/, "the team's notice about unfinished checkouts is gone");
+});
+
+test("2026-12-19: the cold email page at /go: the VSL and one button first, the same checkout as /start, the answers, not indexed", async () => {
+  const page = read("go/index.html");
+  const { default: site } = await import("../../meta/content/site.mjs");
+  has(page, /<h1 class="go-h1" id="go-h">Every job asked for a review\. Every review answered\.<\/h1>/, "go/index.html: the headline changed");
+  assert.ok(page.includes(`data-vsl="${site.vsl.playbackId}"`), "go/index.html: the founder's VSL (site.vsl) is gone");
+  has(page, /<a class="btn btn-primary go-cta" href="#start" data-go-cta>Get started/, "go/index.html: the first screen's Get started button is gone");
+  has(page, /<section class="go-start st-main" id="start"[^>]*>[^]*?<form class="form st-flow" id="st-form"/, "go/index.html: the checkout is no longer on the page");
+  has(page, /<script type="module" src="\/start\/start\.mjs"><\/script>/, "go/index.html no longer runs /start's checkout");
+  assert.ok(page.replace(/&#39;/g, "'").includes(site.offer.line), "go/index.html: the cost answer is not the decided offer line");
+  has(page, /<section id="results" class="proof sec"[^]*?class="cs-card" href="\/case-studies\/junkaway-movers\/"[^]*?href="\/case-studies\/ranchero-plumbing\/"/, "go/index.html: the case studies are gone");
+  has(page, /<section id="testimonials" class="vt-sec[^"]*"[^]*?data-name="German Aquino"/, "go/index.html: German Aquino's video is gone");
+  has(page, /<div class="sticky-bar go-sticky" inert>/, "go/index.html: the phone's bar is gone");
+  has(page, /<meta name="robots" content="noindex, nofollow">/, "go/index.html can be indexed");
+  hasNot(page.match(/<header class="hdr"[\s\S]*?<\/header>/)[0], /<a /, "go/index.html: the header leads away again");
+  const vercel = JSON.parse(read("vercel.json"));
+  assert.ok(vercel.rewrites.some((r) => r.source === "/go" && r.destination === "/go/index.html"), "vercel.json: /go is not served");
+  assert.ok(vercel.headers.some((h) => h.source === "/go(/.*)?" && h.headers.some((x) => x.key === "X-Robots-Tag" && /noindex/.test(x.value))), "vercel.json: /go can be indexed");
+  const { landingOf, buyPath } = await import("../../api/_lib/checkout/purchase.mjs");
+  assert.equal(landingOf("https://rempo.io/go"), "outbound-page", "a purchase from /go no longer says it came from the cold email page");
+  assert.equal(buyPath("outbound-page"), "/go", "Stripe's Back link and the reminder no longer come back to /go");
+  has(read("tools/render-landing.mjs"), /const FILES = \["index\.html", "go\/index\.html"\];/, "tools/render-landing.mjs no longer renders /go's case studies with the landing page's");
 });

@@ -23,13 +23,14 @@ import { SETTINGS, SOURCE, checkoutOpenFlag, checkoutIsOpen, isProductionSite } 
 import { stripeConfig, stripe, stripeError, loadCatalog, publicPlan, sessionParams } from "./_lib/checkout/stripe.mjs";
 import { ghlConfig, ghlPing, ghlNotConnected, e164 } from "./_lib/checkout/ghl.mjs";
 import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_lib/checkout/store.mjs";
-import { onboardingEmailConfig, onboardingEmailNotReady } from "./_lib/checkout/onboarding.mjs";
+import { onboardingEmailConfig, onboardingEmailNotReady, senderDomain } from "./_lib/checkout/onboarding.mjs";
 import { openTimes, setupCalendarId } from "./_lib/checkout/setup-call.mjs";
+import { landingOf, buyPath } from "./_lib/checkout/purchase.mjs";
 import { routeFor } from "../assets/checkout-shared.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
 const VARS = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_AUTOMATIC_TAX", "CHECKOUT_OPEN", "SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SECRET_KEY",
-  "GHL_TOKEN", "GHL_LOCATION_ID", "GHL_CUSTOM_FIELDS", "ONBOARDING_URL", "ONBOARDING_EMAIL", "ONBOARDING_EMAIL_FROM", "RESEND_API_KEY", "LEAD_NOTIFY_FROM",
+  "GHL_TOKEN", "GHL_LOCATION_ID", "GHL_CUSTOM_FIELDS", "ONBOARDING_EMAIL", "ONBOARDING_EMAIL_FROM", "RESEND_API_KEY", "LEAD_NOTIFY_FROM",
   "LEAD_NOTIFY_TO", "SLACK_WEBHOOK_URL"];
 const UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"];
 const COULD_NOT_START = "Checkout could not open. Please try again in a minute, or book a 15-minute call.";
@@ -54,6 +55,7 @@ export default async function handler(req, res) {
     const q = new URL(req.url || "/", "http://local").searchParams;
     if (q.has("health")) return health(req, res);
     if (q.get("session_id")) return summary(res, q.get("session_id"));
+    if (q.get("resume")) return resume(res, q.get("resume"));
     return catalog(res);
   }
   if (req.method === "POST") return create(req, res);
@@ -79,6 +81,36 @@ async function catalog(res) {
     console.error("checkout catalog failed:", e && e.message);
     return send(res, 200, { ...base, reason: "unavailable" });
   }
+}
+
+/* ---------- GET ?resume=: a checkout left unpaid, picked up again from the reminder email (owner, 2026-12-19) ---------- */
+// The buyer's own answers and details, so the page they bought on opens filled in, one tap from Stripe. Only for this
+// site's checkouts that were not finished, within 30 days of starting; a finished one answers { paid: true } alone. The
+// link reaches the buyer by email only, and the page takes it out of the address at once.
+const ANSWERS = { profiles: ["1", "2"], software: ["yes", "no", "not-sure"], runs: ["handle", "office", "not-sure"] };
+async function resume(res, sessionId) {
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return send(res, 400, { error: "invalid session" });
+  const cfg = stripeConfig();
+  if (!cfg.ok) return send(res, 503, { error: "not configured" });
+  let r;
+  try { r = await stripe(cfg, "GET", `/v1/checkout/sessions/${encodeURIComponent(sessionId)}`); } catch (e) {
+    console.error("checkout resume: Stripe did not answer:", e && e.message);
+    return send(res, 502, { error: "unavailable" });
+  }
+  if (r.status === 404) return send(res, 404, { error: "not found" });
+  if (r.status !== 200 || !r.data) return send(res, 502, { error: "unavailable" });
+  const s = r.data, m = s.metadata || {};
+  if (m.source !== SOURCE) return send(res, 404, { error: "not found" });
+  if (s.status === "complete") return send(res, 200, { paid: true });
+  if (!Number.isFinite(s.created) || Date.now() / 1000 - s.created > 30 * 86400) return send(res, 410, { error: "too old" });
+  const pick = (k) => (ANSWERS[k].includes(m[k]) ? m[k] : "");
+  return send(res, 200, { resume: {
+    answers: { profiles: pick("profiles"), software: pick("software"), runs: pick("runs") },
+    billing: m.billing === "annual" ? "annual" : "monthly",
+    firstName: String(m.first_name || ""), business: String(m.business || ""), phone: String(m.phone || ""),
+    email: String(s.customer_email || (s.customer_details && s.customer_details.email) || ""),
+    consentEmail: m.consent_email === "true", consentPhone: m.consent_phone === "true"
+  } });
 }
 
 /* ---------- GET ?session_id=: the thank-you page. The payment's state, test mode, and the calendar form's details ---------- */
@@ -194,7 +226,7 @@ async function create(req, res) {
 
   const leadId = await storeLead(req, input, route.plan, billing);
   const params = sessionParams({ plan, billing, profiles: Number(input.answers.profiles), buyer: input, visit: input.visit, leadId, origin: originOf(req),
-    tax: cfg.automaticTax });
+    tax: cfg.automaticTax, returnPath: buyPath(landingOf(input.page)) });
   let r;
   try { r = await stripe(cfg, "POST", "/v1/checkout/sessions", params); } catch (e) {
     console.error("checkout session: Stripe did not answer:", e && e.message);
@@ -252,15 +284,29 @@ async function health(req, res) {
     } catch (e) { gohighlevel.fix = `GoHighLevel did not answer (${String(e && e.message).slice(0, 120)})`; }
   }
 
-  const url = env("ONBOARDING_URL");
-  const onboarding = { ok: /^https:\/\/[^\s]+$/i.test(url), ...(url ? {} : { fix: "Set ONBOARDING_URL to the founder's GoHighLevel onboarding link (https://...)" }) };
-  if (url && !onboarding.ok) onboarding.fix = "ONBOARDING_URL must be a full https:// address";
+  // The onboarding email's link: each buyer's own thank-you page, where the setup call is booked (owner, 2026-12-19), so
+  // there is nothing to set. (ONBOARDING_URL, the founder's GoHighLevel link it used to send, is no longer read.)
+  const onboarding = { ok: true, link: "each buyer's own thank-you page, /start/welcome?session_id=..." };
 
   // The buyer's onboarding email (the setup link), sent by the Stripe webhook through Resend
   const mail = onboardingEmailConfig();
   const onboardingEmail = { on: mail.on, ok: mail.ok, ...(mail.sender ? { sender: mail.sender } : {}) };
   if (!mail.ok) onboardingEmail[mail.on ? "fix" : "note"] = onboardingEmailNotReady(mail);
-  else onboardingEmail.check = "The sender's domain must be verified in Resend (Domains): a test purchase shows whether the email arrives";
+  // Buyers' inboxes take mail only from a domain verified in Resend: say whether the sender's is
+  if (mail.on && mail.canSend) {
+    const d = await senderDomain(mail);
+    if (d) {
+      onboardingEmail.domain = d.domain;
+      if (d.status) onboardingEmail.domainStatus = d.status;
+      if (d.status && d.status !== "verified") {
+        onboardingEmail.ok = false;
+        onboardingEmail.fix = d.status === "not-added"
+          ? `Add ${d.domain} in Resend (Domains), put its DNS records where the domain's DNS is managed, then verify it: until then buyers get no email`
+          : `${d.domain} is "${d.status}" in Resend, not verified: finish its DNS records in Resend (Domains), then verify it`;
+      }
+      if (d.unknown) onboardingEmail.check = `Make sure ${d.domain} shows "Verified" in Resend (Domains): ${d.unknown}`;
+    }
+  }
 
   // The setup call booked on the thank-you page (/api/setup-call): the token must reach the calendar. Without it the page
   // still works, with GoHighLevel's booking page and its form in the calendar's place.

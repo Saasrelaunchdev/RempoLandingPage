@@ -4,12 +4,13 @@
 //
 //   checkout.session.completed               paid (or, for a delayed payment method, waiting: then nothing yet)
 //   checkout.session.async_payment_succeeded the delayed payment came in
-//       -> the purchase is recorded in Supabase; side by side, the buyer is emailed their setup link (the founder's
-//          onboarding link, filled in: api/_lib/checkout/onboarding.mjs) and becomes a tagged contact in GoHighLevel;
-//          the team gets an email and a Slack message
-//   checkout.session.expired                 unpaid after an hour -> only for buyers who agreed to email: the contact
-//                                            gets the abandoned tag and Stripe's recovery link, for the founder's
-//                                            follow-up
+//       -> the purchase is recorded in Supabase; side by side, the buyer is emailed the link to their thank-you page,
+//          where they book the setup call (api/_lib/checkout/onboarding.mjs), and becomes a tagged contact in
+//          GoHighLevel; the team gets an email and a Slack message
+//   checkout.session.expired                 unpaid after an hour, and not paid in another checkout since -> the
+//                                            team is told, with the link that reopens the checkout filled in; buyers
+//                                            who agreed to email get one reminder with that link (reminder.mjs) and
+//                                            become a contact with the abandoned tag, for the founder's follow-up
 //
 // Safe to receive twice: a purchase already handed off is not handed off again, and a buyer already emailed is not
 // emailed again. When GoHighLevel cannot be reached, the answer is an error, so Stripe sends the event again (for up to
@@ -20,11 +21,12 @@
 // body has them. Only sessions this site opened (metadata.source) are handled; anything else is acknowledged and ignored.
 import { SOURCE } from "./_lib/checkout/config.mjs";
 import { stripeConfig, stripe, stripeError, verifySignature } from "./_lib/checkout/stripe.mjs";
-import { ghlConfig, ghlNotConnected, handOffPurchase, handOffAbandoned, e164 } from "./_lib/checkout/ghl.mjs";
+import { ghlConfig, ghlNotConnected, handOffPurchase, handOffAbandoned } from "./_lib/checkout/ghl.mjs";
 import { storeConfig, storeNotConnected, recordCheckout, recordHandoff, recordOnboardingEmail } from "./_lib/checkout/store.mjs";
-import { notifyPurchase } from "./_lib/checkout/notify.mjs";
+import { notifyPurchase, notifyAbandoned } from "./_lib/checkout/notify.mjs";
+import { resumeLink, sendReminder } from "./_lib/checkout/reminder.mjs";
 import { purchaseFrom, rowFrom } from "./_lib/checkout/purchase.mjs";
-import { onboardingLink, onboardingEmailConfig, onboardingEmailNotReady, sendOnboardingEmail } from "./_lib/checkout/onboarding.mjs";
+import { setupPageLink, onboardingEmailConfig, onboardingEmailNotReady, sendOnboardingEmail } from "./_lib/checkout/onboarding.mjs";
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
@@ -74,7 +76,7 @@ export async function handle(event, cfg, { origin = "https://rempo.io" } = {}) {
     case "checkout.session.async_payment_succeeded":
       return fulfil(s.id, cfg, origin);
     case "checkout.session.expired":
-      return abandoned(s);
+      return abandoned(s, cfg, origin);
     default:
       return { body: { received: true, ignored: event.type } };
   }
@@ -96,7 +98,8 @@ async function fulfil(sessionId, cfg, origin) {
   if (prior && prior.handed_off_at) return { body: { received: true, duplicate: true } };
 
   const ghl = ghlConfig();
-  const link = onboardingLink({ firstName: p.firstName, email: p.email, phone: e164(p.phone), business: p.business });
+  // The buyer's own thank-you page, where the setup call is booked: the same address Stripe sent them to (owner, 2026-12-19)
+  const link = setupPageLink(origin, p.sessionId);
   const [handoff, emailed] = await Promise.all([
     (async () => {
       if (!ghl.ok) return { contactId: null, error: ghlNotConnected(ghl) };
@@ -134,8 +137,24 @@ async function onboard(p, { link, origin, before }) {
   }
 }
 
-// Abandoned: only for buyers who agreed to email, and never for someone who has paid since
-async function abandoned(s) {
+// Paid since, in another checkout this site opened, with the same email (Stripe knows even when the purchases table does
+// not): such a buyer is not reminded. Best effort: Stripe not answering counts as not paid.
+async function paidSince(cfg, p) {
+  if (!p.email) return false;
+  try {
+    const r = await stripe(cfg, "GET", "/v1/checkout/sessions", { customer_details: { email: p.email }, status: "complete", limit: 20 });
+    if (r.status !== 200 || !r.data) return false;
+    return (r.data.data || []).some((x) => x && x.id !== p.sessionId && x.metadata && x.metadata.source === SOURCE);
+  } catch (e) {
+    console.error("stripe-webhook: could not check for a later purchase:", e && e.message);
+    return false;
+  }
+}
+
+// Abandoned (owner, 2026-12-19): the team hears about every unfinished checkout; buyers who agreed to email get one
+// reminder with the link back to their checkout and are handed to GoHighLevel with the abandoned tag. Never for someone
+// who has paid since.
+async function abandoned(s, cfg, origin) {
   const p = purchaseFrom(s);
   const store = storeConfig();
   let prior = null;
@@ -143,15 +162,18 @@ async function abandoned(s) {
     try { prior = await recordCheckout(store, rowFrom(p)); } catch (e) { console.error("stripe-webhook: abandoned checkout not recorded:", e.message); }
   }
   if (prior && prior.handed_off_at) return { body: { received: true, duplicate: true } };
-  if (!p.consentEmail || !p.email) return { body: { received: true, followUp: false, why: "did not agree to email" } };
-  if (prior && prior.email_paid_elsewhere) return { body: { received: true, followUp: false, why: "paid in another checkout" } };
+  if ((prior && prior.email_paid_elsewhere) || await paidSince(cfg, p)) return { body: { received: true, followUp: false, why: "paid in another checkout" } };
+  const link = resumeLink(origin, p);
+  const reminder = await sendReminder(p, { link });
+  await notifyAbandoned(p, { reminder, link });
+  if (!p.consentEmail || !p.email) return { body: { received: true, followUp: false, why: "did not agree to email", reminder: reminder.status } };
   const ghl = ghlConfig();
-  if (!ghl.ok) return { body: { received: true, followUp: false, why: "GoHighLevel is not connected" } };
+  if (!ghl.ok) return { body: { received: true, followUp: false, why: "GoHighLevel is not connected", reminder: reminder.status } };
   let out;
-  try { out = await handOffAbandoned(ghl, p); } catch (e) {
+  try { out = await handOffAbandoned(ghl, p, link); } catch (e) {
     if (store.ok) { try { await recordHandoff(store, p.sessionId, { error: e.message }); } catch { /* reported below */ } }
     throw e;
   }
   if (store.ok) { try { await recordHandoff(store, p.sessionId, { contactId: out.contactId }); } catch (e) { console.error("stripe-webhook:", e.message); } }
-  return { body: { received: true, followUp: !out.skipped, ...(out.skipped ? { why: out.skipped } : {}) } };
+  return { body: { received: true, followUp: !out.skipped, reminder: reminder.status, ...(out.skipped ? { why: out.skipped } : {}) } };
 }

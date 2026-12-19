@@ -1,6 +1,7 @@
 // /start: three questions, the plan they point to with its price from Stripe, the buyer's details, then Stripe's checkout.
 // The routing and the renewal words are shared with the server (/assets/checkout-shared.mjs), so the page and
-// /api/checkout always agree. What the page sends: see readInput() in api/checkout.mjs.
+// /api/checkout always agree. What the page sends: see readInput() in api/checkout.mjs. The cold email page (/go) holds
+// the same checkout and runs this same script: a purchase there says it came from /go.
 import { routeFor, priceSummary, renewalText, formatMoney } from "/assets/checkout-shared.mjs";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -26,12 +27,24 @@ for (const k of UTM) { const v = params.get(k); if (v) utm[k] = v.slice(0, 200);
 store.set("st-utm", utm);
 // The page that sent the buyer here (the landing page or the Meta ads page, both on this site), kept for the visit: a
 // buyer back from Stripe's Back link arrives from Stripe, not from that page. The purchase says where it came from.
+// A page that holds the checkout itself (the cold email page, /go) is where the buyer came from.
 const from = (() => {
+  if (!/^\/start(\/|$)/.test(location.pathname)) return (location.origin + location.pathname).slice(0, 300);
   try {
     const u = new URL(document.referrer);
     if (u.origin === location.origin && !/^\/start(\/|$)/.test(u.pathname)) store.set("st-from", u.href.slice(0, 300));
   } catch { /* no referrer */ }
   return store.get("st-from") || "";
+})();
+// A checkout left unpaid, picked up again from the reminder email (?resume=cs_...): its id is taken out of the address at
+// once, and the page opens with the buyer's answers and details filled in (owner, 2026-12-19)
+const RESUME = (() => {
+  const id = params.get("resume");
+  if (id === null) return null;
+  const rest = new URLSearchParams(location.search);
+  rest.delete("resume");
+  history.replaceState(history.state, "", location.pathname + (rest.toString() ? `?${rest}` : "") + location.hash);
+  return /^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id) ? id : null;
 })();
 
 const form = $("#st-form");
@@ -208,8 +221,29 @@ async function send(e) {
   btn.disabled = false;
 }
 
+// The reminder email's link: the buyer's own answers and details, kept for the visit like any typed in here
+async function resumeCheckout() {
+  if (!RESUME) return;
+  let data = null;
+  try {
+    const r = await fetch(`/api/checkout?resume=${encodeURIComponent(RESUME)}`, { headers: { accept: "application/json" } });
+    data = r.ok ? await r.json() : null;
+  } catch { data = null; }
+  const note = $("#st-back");
+  if (data && data.paid) {
+    if (note) { note.textContent = "That checkout is already paid. Your email from Rempo has the link to book your setup call."; show(note, true); }
+    return;
+  }
+  const b = data && data.resume;
+  if (!b) return;
+  store.set("st-form", { ...b.answers, billing: b.billing, firstName: b.firstName, business: b.business, email: b.email, phone: b.phone,
+    consentEmail: Boolean(b.consentEmail), consentPhone: Boolean(b.consentPhone) });
+  if (note) { note.textContent = "Welcome back. Your answers are filled in, and nothing was charged."; show(note, true); }
+}
+
 async function start() {
   if (params.get("canceled")) show($("#st-canceled"), true);
+  await resumeCheckout();
   try {
     const r = await fetch("/api/checkout", { headers: { accept: "application/json" } });
     catalog = await r.json();

@@ -73,13 +73,18 @@ export const SETTINGS = {
   setupWaivedOnline: true,
   setupWaivedOnAnnual: true,        // annual plans waive it too (kept for any later setting that charges it online)
   allowPromotionCodes: false,       // true shows Stripe's promotion code field
+  // Under Stripe's pay button (custom_text.after_submit): Stripe's page holds the buyer a few seconds after the button
+  // turns green, before it sends them to the thank-you page. Stripe's page is Stripe's, so this line is the one place to
+  // say what comes next (owner, 2026-12-19)
+  afterPay: "After you pay, we'll bring you back to rempo.io to pick a time for your setup call. It can take a few seconds.",
   // Needed from the business: the guarantee, one sentence, shown above the pay button and inside Stripe's checkout.
   // Until the business and its attorney settle the terms, no guarantee is shown anywhere.
   guarantee: null,
   supportEmail: "support@rempo.io", // the same mailbox as legal-src/settings.mjs (emails.support)
-  // The buyer's details added to the onboarding link in the onboarding email, so the GoHighLevel form opens filled in:
-  // query parameter -> detail. GoHighLevel's standard contact fields; checked against the form once its link is in.
-  onboardingPrefill: { first_name: "firstName", email: "email", phone: "phone", company_name: "business" },
+  // The postal address the checkout reminder email ends with (CAN-SPAM asks a commercial email for one). Needed from the
+  // business, the same as legal-src/settings.mjs (address), which the legal pages read: the two are set together. Until
+  // then the reminder ends with "Rempo, rempo.io".
+  postalAddress: null,
   // The setup call, booked on the thank-you page (owner, 2026-12-17): the founder's GoHighLevel calendar "Launch Call –
   // Onboarding" in the "Rempo" sub-account. The page shows its open times and books the chosen one for the buyer's
   // contact (api/setup-call.mjs). widget: the same calendar's booking page on the branded domain, which the page shows

@@ -29,7 +29,7 @@ function env(extra = {}) {
   Object.assign(process.env, {
     STRIPE_SECRET_KEY: freshKey(), STRIPE_WEBHOOK_SECRET: WHSEC,
     SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_unit", SUPABASE_SECRET_KEY: "sb_secret_unit",
-    GHL_TOKEN: "pit-unit-token", GHL_LOCATION_ID: "loc_unit", ONBOARDING_URL: "https://link.example.com/onboarding?src=rempo",
+    GHL_TOKEN: "pit-unit-token", GHL_LOCATION_ID: "loc_unit",
     RESEND_API_KEY: "re_unit", LEAD_NOTIFY_FROM: "Rempo <leads@rempo.io>", LEAD_NOTIFY_TO: "team@rempo.io",
     SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/T/B/x"
   }, extra);
@@ -173,6 +173,8 @@ test("the Checkout Session: profiles as quantity, the setup fee waived online, t
   assert.deepEqual(p.subscription_data.metadata, p.metadata);
   for (const v of Object.values(p.metadata)) assert.ok(typeof v === "string" && v.length <= 500);
   assert.match(p.custom_text.submit.message, /until you cancel/);
+  // Under Stripe's pay button: what comes next, while Stripe's page holds the buyer before the thank-you page (owner, 2026-12-19)
+  assert.match(p.custom_text.after_submit.message, /bring you back to rempo\.io to pick a time for your setup call/);
   const annual = sessionParams({ plan, billing: "annual", profiles: 1, buyer, origin: "https://rempo.io" });
   assert.deepEqual(annual.line_items, [{ price: "price_dfy_y", quantity: 1 }], "no setup fee on annual");
   const once = sessionParams({ plan: { id: "jumpstart", mode: "payment", currency: "usd", once: { id: "price_js", amount: 19700 } }, billing: "once", profiles: 2, buyer, origin: "https://rempo.io" });
@@ -348,6 +350,34 @@ test("GET /api/checkout?health=1 reports names and true or false, never a value"
   assert.equal(r.data.onboardingEmail.on, false);
 });
 
+// Buyers' inboxes take mail only from a domain verified in Resend: the report says whether the sender's is, so the owner
+// knows before a buyer does that no email will reach them (owner, 2026-12-19)
+test("the health report says whether the onboarding email's domain is verified in Resend", async () => {
+  env();
+  const base = [stripePrices, [at("proj.supabase.co", "/rest/v1/rpc/checkout_health"), () => ({ body: "checkout v2" })],
+    [at("services.leadconnectorhq.com", "/contacts/"), () => ({ body: { contacts: [] } })]];
+  const domains = (answer) => [at("api.resend.com", "/domains"), answer];
+  stub([...base, domains(() => ({ body: { data: [{ id: "d_1", name: "rempo.io", status: "verified" }] } }))]);
+  let r = await call(req({ url: "/api/checkout?health=1" }));
+  assert.deepEqual({ ok: r.data.onboardingEmail.ok, domain: r.data.onboardingEmail.domain, status: r.data.onboardingEmail.domainStatus },
+    { ok: true, domain: "rempo.io", status: "verified" });
+  assert.equal(r.data.ready, true);
+  stub([...base, domains(() => ({ body: { data: [{ id: "d_2", name: "remposystem.com", status: "verified" }] } }))]);
+  r = await call(req({ url: "/api/checkout?health=1" }));
+  assert.equal(r.data.onboardingEmail.ok, false, "rempo.io is not in Resend: no buyer gets the email");
+  assert.equal(r.data.onboardingEmail.domainStatus, "not-added");
+  assert.match(r.data.onboardingEmail.fix, /Add rempo\.io in Resend \(Domains\)/);
+  assert.equal(r.data.ready, false);
+  stub([...base, domains(() => ({ body: { data: [{ id: "d_1", name: "rempo.io", status: "pending" }] } }))]);
+  r = await call(req({ url: "/api/checkout?health=1" }));
+  assert.match(r.data.onboardingEmail.fix, /rempo\.io is "pending" in Resend, not verified/);
+  // A key that may only send cannot list the domains: the report says to look in Resend, without failing
+  stub([...base, domains(() => ({ status: 401, body: { name: "restricted_api_key", message: "This API key is restricted to only send emails" } }))]);
+  r = await call(req({ url: "/api/checkout?health=1" }));
+  assert.equal(r.data.onboardingEmail.ok, true);
+  assert.match(r.data.onboardingEmail.check, /Make sure rempo\.io shows "Verified" in Resend/);
+});
+
 /* ---------- /api/stripe-webhook ---------- */
 function signedRequest(event, secret = WHSEC) {
   const raw = JSON.stringify(event);
@@ -357,9 +387,12 @@ function signedRequest(event, secret = WHSEC) {
 }
 const completed = (over) => ({ id: "evt_1", type: "checkout.session.completed", livemode: false, data: { object: SESSION(over) } });
 function services({ prior = { first_seen: true, handed_off_at: null, handoff_error: null, onboarding_email_at: null }, ghlFails = false, onboardingFails = false,
-  session = SESSION() } = {}) {
+  session = SESSION(), paidLater = false } = {}) {
   return stub([
     [at("api.stripe.com", /\/v1\/checkout\/sessions\//), () => ({ body: session })],
+    // The buyer's finished checkouts on this site (an abandoned checkout's buyer may have paid since, in another one)
+    [at("api.stripe.com", "/v1/checkout/sessions"), () => ({ body: { object: "list", data: paidLater
+      ? [{ id: "cs_test_c3PaidLater000001", object: "checkout.session", status: "complete", metadata: { source: "rempo.io/start" } }] : [] } })],
     [at("proj.supabase.co", "/rest/v1/rpc/record_checkout"), () => ({ body: prior })],
     [at("proj.supabase.co", "/rest/v1/rpc/record_handoff"), () => ({ status: 204 })],
     [at("proj.supabase.co", "/rest/v1/rpc/record_onboarding_email"), () => ({ status: 204 })],
@@ -412,7 +445,7 @@ test("a paid checkout is recorded, handed to GoHighLevel with its tags and note,
   assert.ok(calls.find((c) => c.url.host === "api.stripe.com").url.search.includes("expand"), "the session is read fresh, with its line items");
 });
 
-test("a paid buyer is emailed their setup link once, from Rempo, with replies to support", async () => {
+test("a paid buyer is emailed the link to their thank-you page once, from Rempo, with replies to support", async () => {
   env();
   const calls = services();
   const r = await webhook(signedRequest(completed()));
@@ -425,13 +458,13 @@ test("a paid buyer is emailed their setup link once, from Rempo, with replies to
   assert.equal(m.from, "Rempo <support@rempo.io>", "the support address, on the domain LEAD_NOTIFY_FROM proves is verified");
   assert.equal(m.reply_to, "support@rempo.io");
   assert.equal(sent[0].headers["idempotency-key"], "onboarding-cs_test_a1PaidSession0001");
-  assert.equal(m.subject, "[TEST] You're in, Tom: start your Rempo setup");
-  // The same link as the thank-you page: the founder's onboarding link with the buyer's details filled in
-  const link = /Start my setup: (\S+)/.exec(m.text)[1];
-  const u = new URL(link);
-  assert.equal(u.origin + u.pathname, "https://link.example.com/onboarding");
-  assert.deepEqual(Object.fromEntries(u.searchParams), { src: "rempo", first_name: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", company_name: "Maple Street Plumbing" });
-  assert.ok(m.html.includes(`href="${link.replace(/&/g, "&amp;")}"`), "the button opens the same link");
+  assert.equal(m.subject, "[TEST] You're in, Tom: book your Rempo setup call");
+  // The same link Stripe sends the buyer to after paying: their own thank-you page, where the setup call is booked
+  // (owner, 2026-12-19), so a buyer who never got there, or left, books from the email
+  const link = /Pick a time for my setup call: (\S+)/.exec(m.text)[1];
+  assert.equal(link, "https://rempo.io/start/welcome?session_id=cs_test_a1PaidSession0001");
+  assert.ok(m.html.includes(`href="${link}"`), "the button opens the same link");
+  assert.match(m.text, /What to have ready for the call:\n- Access to your Google Business Profile/);
   assert.match(m.text, /Your plan: Done For You, monthly, 2 Google profiles\./);
   assert.match(m.text, /four things from you, once: your job software connected, Google profile access, one team photo, and your texting details/);
   assert.match(m.text, /Test mode: no real money was charged\./);
@@ -455,7 +488,7 @@ test("the onboarding email failing never fails the webhook: the team gets the re
   const notice = JSON.parse(mails(calls, "purchase")[0].body);
   assert.match(notice.subject, /^\[ONBOARDING EMAIL NOT SENT\] \[TEST\] New purchase/);
   assert.match(notice.text, /Onboarding email: NOT SENT: Resend answered HTTP 403/);
-  assert.match(notice.text, /Setup link: https:\/\/link\.example\.com\/onboarding\?src=rempo&first_name=Tom/);
+  assert.match(notice.text, /Setup link: https:\/\/rempo\.io\/start\/welcome\?session_id=cs_test_a1PaidSession0001/);
   assert.equal(mails(calls, "purchase")[0].headers["idempotency-key"], "purchase-cs_test_a1PaidSession0001-ok-unsent");
   const slack = JSON.parse(calls.find((c) => c.url.host === "hooks.slack.com").body);
   assert.match(slack.text, /ONBOARDING EMAIL NOT SENT/);
@@ -471,7 +504,7 @@ test("no Resend key: the buyer is not emailed, and Slack says why with the link 
   assert.match(rpc(calls, "record_onboarding_email")[0].p_error, /RESEND_API_KEY/);
   const slack = JSON.stringify(JSON.parse(calls.find((c) => c.url.host === "hooks.slack.com").body).blocks);
   assert.match(slack, /NOT SENT: RESEND_API_KEY is not set/);
-  assert.match(slack, /Setup link:\*? https:\/\/link\.example\.com\/onboarding/);
+  assert.match(slack, /Setup link:\*? https:\/\/rempo\.io\/start\/welcome\?session_id=/);
 });
 
 test("ONBOARDING_EMAIL=off leaves the onboarding email to GoHighLevel", async () => {
@@ -583,9 +616,9 @@ test("the onboarding email's sender: the support address on the verified domain,
 
 test("the onboarding email: each plan's setup ask, live mode without the test banner, safe HTML, the copy rules", () => {
   const base = purchaseFrom(SESSION({ livemode: true }));
-  const link = "https://link.example.com/onboarding?first_name=Tom&email=tom%40maplestreet.com";
+  const link = "https://rempo.io/start/welcome?session_id=cs_live_a1PaidSession0001";
   const dfy = onboardingEmail(base, { link, origin: "https://rempo.io" });
-  assert.equal(dfy.subject, "You're in, Tom: start your Rempo setup");
+  assert.equal(dfy.subject, "You're in, Tom: book your Rempo setup call");
   assert.doesNotMatch(dfy.text, /Test mode/);
   const jump = onboardingEmail({ ...base, plan: "jumpstart", planLabel: "Google Profile Jumpstart", billing: "once", profiles: 1 }, { link });
   assert.match(jump.text, /Your plan: Google Profile Jumpstart\./);
@@ -595,7 +628,7 @@ test("the onboarding email: each plan's setup ask, live mode without the test ba
   const odd = onboardingEmail({ ...base, firstName: "<b>Tom</b>" }, { link });
   assert.ok(!odd.html.includes("<b>Tom</b>") && odd.html.includes("&lt;b&gt;Tom&lt;/b&gt;"), "what the buyer typed is escaped");
   const nameless = onboardingEmail({ ...base, firstName: "" }, { link });
-  assert.equal(nameless.subject, "You're in: start your Rempo setup");
+  assert.equal(nameless.subject, "You're in: book your Rempo setup call");
   assert.match(nameless.text, /^Hi,/);
   for (const m of [dfy, jump]) {
     const words = `${m.subject}\n${m.text}\n${m.html.replace(/<[^>]+>/g, " ")}`;
@@ -630,28 +663,93 @@ test("only this site's checkouts count; a live event on a test key is refused", 
   assert.equal(calls.length, 0);
 });
 
-test("an abandoned checkout is followed up only with consent, with Stripe's recovery link", async () => {
+// The reminder's link (owner, 2026-12-19): /start?resume=cs_... opens with the buyer's own answers and details filled in
+test("GET /api/checkout?resume gives an unfinished checkout's answers back, and nothing for a finished, old or foreign one", async () => {
   env();
-  const expired = (consent) => ({ id: "evt_3", type: "checkout.session.expired", livemode: false, data: { object: SESSION({ id: "cs_test_b2ExpiredSession01", status: "expired",
+  const now = Math.floor(Date.now() / 1000);
+  const ask = () => call(req({ url: "/api/checkout?resume=cs_test_b2ExpiredSession01" }));
+  const answer = (s) => stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_b2ExpiredSession01"), () => ({ body: s })]]);
+  const expired = (over = {}) => SESSION({ id: "cs_test_b2ExpiredSession01", status: "expired", payment_status: "unpaid", created: now - 3600,
+    customer_details: null, customer_email: "tom@maplestreet.com", ...over });
+  answer(expired());
+  let r = await ask();
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data, { resume: { answers: { profiles: "2", software: "yes", runs: "handle" }, billing: "monthly", firstName: "Tom",
+    business: "Maple Street Plumbing", phone: "5125550134", email: "tom@maplestreet.com", consentEmail: true, consentPhone: false } });
+  assert.equal(r.headers["cache-control"], "no-store", "one buyer's details: never cached");
+  answer(SESSION({ id: "cs_test_b2ExpiredSession01", created: now - 60 }));
+  assert.deepEqual((await ask()).data, { paid: true }, "a finished checkout gives nothing back");
+  answer(expired({ created: now - 31 * 86400 }));
+  assert.equal((await ask()).status, 410, "older than 30 days");
+  answer(expired({ metadata: { source: "someone-else" } }));
+  assert.equal((await ask()).status, 404, "only this site's checkouts");
+  assert.equal((await call(req({ url: "/api/checkout?resume=../../x" }))).status, 400);
+});
+
+// An unfinished checkout (owner, 2026-12-19): the team hears about every one; a buyer who ticked the email box gets one
+// reminder with the link back to the page they bought on, filled in, and the abandoned tag in GoHighLevel; nobody who
+// has paid since hears anything
+test("an abandoned checkout: the team is told, and a buyer who agreed to email gets one reminder with the link back", async () => {
+  env();
+  const expired = (consent, meta = {}) => ({ id: "evt_3", type: "checkout.session.expired", livemode: false, data: { object: SESSION({ id: "cs_test_b2ExpiredSession01", status: "expired",
     payment_status: "unpaid", customer_details: null, customer_email: "tom@maplestreet.com", after_expiration: { recovery: { url: "https://buy.stripe.com/r/live_abc" } },
-    metadata: { ...SESSION().metadata, consent_email: String(consent) } }) } });
+    metadata: { ...SESSION().metadata, consent_email: String(consent), ...meta } }) } });
   let calls = services();
   let r = await webhook(signedRequest(expired(true)));
   assert.equal(r.status, 200);
-  assert.equal((await r.json()).followUp, true);
+  let out = await r.json();
+  assert.deepEqual({ followUp: out.followUp, reminder: out.reminder }, { followUp: true, reminder: "sent" });
+  // The buyer's reminder: once, from Rempo, with the link back to /start filled in
+  const [sent] = mails(calls, "reminder");
+  const m = JSON.parse(sent.body);
+  assert.deepEqual(m.to, ["tom@maplestreet.com"]);
+  assert.equal(m.from, "Rempo <support@rempo.io>");
+  assert.equal(m.reply_to, "support@rempo.io");
+  assert.equal(sent.headers["idempotency-key"], "reminder-cs_test_b2ExpiredSession01");
+  assert.equal(m.subject, "[TEST] Pick up where you left off, Tom: your Rempo signup");
+  assert.match(m.text, /Finish my signup: https:\/\/rempo\.io\/start\?resume=cs_test_b2ExpiredSession01\n/);
+  assert.match(m.text, /didn't finish, so nothing was charged/);
+  assert.match(m.text, /Reply "stop" and we won't email you about it again/, "a way to opt out, as CAN-SPAM asks");
+  assert.doesNotMatch(`${m.subject} ${m.text}`, /\binstant(ly)?\b|\bautomatic(ally)?\b|\bguarantee|—/i, "the claim rules");
+  // The team's notice: the details, the reminder's fate, and the link to send by hand
+  const notice = JSON.parse(mails(calls, "abandoned")[0].body);
+  assert.match(notice.subject, /^\[TEST\] Checkout not finished: Maple Street Plumbing \(Done For You\)/);
+  assert.match(notice.text, /Phone: 5125550134/);
+  assert.match(notice.text, /Reminder email: sent to tom@maplestreet\.com, with a link to finish/);
+  assert.match(notice.text, /Their checkout, filled in: https:\/\/rempo\.io\/start\?resume=cs_test_b2ExpiredSession01/);
+  // GoHighLevel: the abandoned tag, and the same link in the note
   assert.deepEqual(JSON.parse(calls.find((c) => c.url.pathname === "/contacts/c_1/tags").body).tags, ["rempo-checkout-abandoned"]);
-  assert.match(JSON.parse(calls.find((c) => c.url.pathname === "/contacts/c_1/notes").body).body, /https:\/\/buy\.stripe\.com\/r\/live_abc/);
+  assert.match(JSON.parse(calls.find((c) => c.url.pathname === "/contacts/c_1/notes").body).body, /https:\/\/rempo\.io\/start\?resume=cs_test_b2ExpiredSession01/);
+  const list = calls.find((c) => c.url.pathname === "/v1/checkout/sessions");
+  assert.equal(list.url.searchParams.get("customer_details[email]"), "tom@maplestreet.com");
+  assert.equal(list.url.searchParams.get("status"), "complete");
+
+  // No email box ticked: the team still hears, the buyer gets nothing, GoHighLevel is not told
   calls = services();
   r = await webhook(signedRequest(expired(false)));
-  assert.equal((await r.json()).followUp, false);
+  out = await r.json();
+  assert.deepEqual({ followUp: out.followUp, reminder: out.reminder }, { followUp: false, reminder: "not-asked" });
+  assert.equal(mails(calls, "reminder").length, 0);
+  assert.match(JSON.parse(mails(calls, "abandoned")[0].body).text, /Reminder email: not sent: they did not tick/);
   assert.ok(!calls.some((c) => c.url.host === "services.leadconnectorhq.com"), "no consent, no follow-up");
-  calls = services({ prior: { first_seen: true, handed_off_at: null, email_paid_elsewhere: true } });
-  r = await webhook(signedRequest(expired(true)));
-  assert.equal((await r.json()).why, "paid in another checkout");
-  assert.ok(!calls.some((c) => c.url.host === "services.leadconnectorhq.com"));
+
+  // Paid since, in another checkout: nobody hears anything (the purchases table knows, or Stripe does)
+  for (const opts of [{ prior: { first_seen: true, handed_off_at: null, email_paid_elsewhere: true } }, { paidLater: true }]) {
+    calls = services(opts);
+    r = await webhook(signedRequest(expired(true)));
+    assert.equal((await r.json()).why, "paid in another checkout");
+    assert.equal(calls.filter((c) => c.url.host === "api.resend.com").length, 0);
+    assert.ok(!calls.some((c) => c.url.host === "services.leadconnectorhq.com"));
+  }
+
+  // From the cold email page: the link goes back to its checkout
+  calls = services();
+  await webhook(signedRequest(expired(true, { page: "https://rempo.io/go" })));
+  assert.match(JSON.parse(mails(calls, "reminder")[0].body).text, /Finish my signup: https:\/\/rempo\.io\/go\?resume=cs_test_b2ExpiredSession01#start\n/);
 });
 
-// The thank-you page's words, every one a visitor can read (the transcript too), against the GTM's claim rules: no
+
+// The thank-you page's words, every one a visitor can read, against the GTM's claim rules: no
 // review counts, ratings or rankings, no guarantee, no "automatic" or "instant", no job software named, no price or
 // terms, no em dashes (meta/rules/copy-rules.json, through the Meta pages' linter)
 test("the thank-you page's words follow the claim rules", async () => {
@@ -666,7 +764,6 @@ test("the thank-you page's words follow the claim rules", async () => {
     const t = text(m[2]);
     if (t) strings.push({ key: `welcome.${m[1]}`, text: t });
   }
-  assert.ok(strings.some((s) => s.text.startsWith("Hey, it's Sam.")), "the transcript was not read");
   const { errors } = lint(strings, rules);
   assert.deepEqual(errors, []);
   assert.equal(strings[0].text, "You're in.");

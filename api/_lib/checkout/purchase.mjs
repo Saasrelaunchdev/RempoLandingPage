@@ -5,17 +5,22 @@ import { PLANS } from "./config.mjs";
 const idOf = (v) => (typeof v === "string" ? v : v && typeof v === "object" && v.id ? String(v.id) : null);
 const UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid"];
 
-// Which of the two pages sent the buyer to /start (metadata.page, the page /start was opened from): "landing-page"
-// (rempo.io/) or "meta-page" (the Meta ads page, rempo.io/customers); "" for anything else or nothing
-export const LANDING = { "landing-page": "the landing page", "meta-page": "the Meta ads page (/customers)" };
+// Which page the buyer came from (metadata.page): "landing-page" (rempo.io/, then /start), "meta-page" (the Meta ads
+// page, rempo.io/customers, then /start) or "outbound-page" (the cold email page, rempo.io/go, which holds the checkout
+// itself: owner, 2026-12-19); "" for anything else or nothing
+export const LANDING = { "landing-page": "the landing page", "meta-page": "the Meta ads page (/customers)", "outbound-page": "the cold email page (/go)" };
 export function landingOf(page) {
   if (!page) return "";
   let path;
   try { path = new URL(String(page), "https://x.invalid").pathname; } catch { return ""; }
   if (/^\/customers(\/|$)/.test(path)) return "meta-page";
+  if (/^\/go\/?$/.test(path)) return "outbound-page";
   if (path === "/" || path === "/index.html") return "landing-page";
   return "";
 }
+// Where a buyer goes back to: the page holding the checkout they used. The cold email page has its own; the others use /start
+export const BUY_PATH = { "outbound-page": "/go" };
+export const buyPath = (landing) => BUY_PATH[landing] || "/start";
 
 export function purchaseFrom(s) {
   const m = s.metadata || {};
