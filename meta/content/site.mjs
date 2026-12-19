@@ -26,9 +26,9 @@ export default {
   // as in Stripe (2026-12-19), the same as ../../legal-src/settings.mjs (legalName).
   company: "Rempo LLC",
 
-  // The postal address that commercial email must carry (CAN-SPAM). The prospect emails add it when set. The owner's,
-  // as in Stripe (2026-12-19); the same as ../../legal-src/settings.mjs (address).
-  postalAddress: "387 North Street, Pescadero, CA 94060",
+  // The postal address that commercial email must carry (CAN-SPAM). The prospect emails add it when set. The owner keeps
+  // their address to the Stripe-related things (2026-12-19): the checkout reminder email, not these emails.
+  postalAddress: null,
 
   // The privacy notice. Needed before ads run: Meta's terms ask that a site using the pixel says so. The legal pages
   // are built from ../legal-src/ into the repository's legal/ folder and served at /legal on the same domain.

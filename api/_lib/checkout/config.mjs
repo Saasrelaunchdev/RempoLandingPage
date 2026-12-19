@@ -82,8 +82,8 @@ export const SETTINGS = {
   guarantee: null,
   supportEmail: "support@rempo.io", // the same mailbox as legal-src/settings.mjs (emails.support)
   // The postal address the checkout reminder email ends with (CAN-SPAM asks a commercial email for one): the owner's, as
-  // in Stripe (2026-12-19), the same as legal-src/settings.mjs (address), which the legal pages read, and
-  // meta/content/site.mjs (postalAddress), which the prospect emails read. The three are changed together.
+  // in Stripe (2026-12-19). The owner keeps it to the Stripe-related things: here, not on the legal pages
+  // (legal-src/settings.mjs, address) or in the prospect emails (meta/content/site.mjs, postalAddress).
   postalAddress: "387 North Street, Pescadero, CA 94060",
   // The company's legal name, as in Stripe (owner, 2026-12-19), the same as legal-src/settings.mjs (legalName): the
   // checkout reminder's last line names it with the postal address

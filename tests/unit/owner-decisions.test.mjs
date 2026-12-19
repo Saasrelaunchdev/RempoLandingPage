@@ -473,21 +473,23 @@ test("2026-12-19: the cold email page at /go: the VSL and one button first, the 
   has(read("tools/render-landing.mjs"), /const FILES = \["index\.html", "go\/index\.html"\];/, "tools/render-landing.mjs no longer renders /go's case studies with the landing page's");
 });
 
-test("2026-12-19: the postal address in commercial email and the legal pages is the owner's, set the same in all three places", async () => {
+test("2026-12-19: the owner's postal address stays with the Stripe-related things: the checkout reminder has it, the legal pages and prospect emails do not", async () => {
   const ADDRESS = "387 North Street, Pescadero, CA 94060";
   const { default: legal } = await import("../../legal-src/settings.mjs");
   const { default: site } = await import("../../meta/content/site.mjs");
   const { SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
-  assert.equal(legal.address, ADDRESS, "legal-src/settings.mjs: the address changed");
-  assert.equal(site.postalAddress, ADDRESS, "meta/content/site.mjs: the prospect emails' address differs");
-  assert.equal(SETTINGS.postalAddress, ADDRESS, "api/_lib/checkout/config.mjs: the checkout reminder's address differs");
+  assert.equal(SETTINGS.postalAddress, ADDRESS, "api/_lib/checkout/config.mjs: the checkout reminder's address changed");
+  assert.equal(legal.address, null, "legal-src/settings.mjs: the address is on the legal pages, but the owner keeps it to the Stripe-related things");
+  assert.equal(site.postalAddress, null, "meta/content/site.mjs: the address is in the prospect emails, but the owner keeps it to the Stripe-related things");
+  assert.equal(legal.city, "San Diego, California", "legal-src/settings.mjs: the city the legal pages give changed");
   for (const p of ["legal/terms/index.html", "legal/privacy/index.html"]) {
-    assert.ok(read(p).includes(`Mail: ${ADDRESS}.`), `${p}: built without the address (node legal-src/tools/build.mjs)`);
+    assert.ok(!read(p).includes("Pescadero"), `${p}: built with the address (node legal-src/tools/build.mjs)`);
   }
   const { reminderEmail } = await import("../../api/_lib/checkout/reminder.mjs");
   assert.ok(reminderEmail({ firstName: "Tom", planLabel: "Done For You", billing: "monthly", profiles: 1, livemode: true }, { link: "https://rempo.io/start?resume=x" })
     .text.endsWith(`Rempo LLC, ${ADDRESS}`), "the checkout reminder no longer ends with the legal name and the postal address");
 });
+
 
 test("2026-12-19: the legal name is Rempo LLC, the same in the legal pages, the Meta ads pages and the checkout reminder", async () => {
   const { default: legal } = await import("../../legal-src/settings.mjs");
