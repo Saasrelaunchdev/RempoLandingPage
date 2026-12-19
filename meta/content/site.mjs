@@ -25,8 +25,9 @@ export default {
   // Legal name and city for the footer and the emails, for example "Rempo LLC, Austin, Texas".
   company: null,
 
-  // The postal address that commercial email must carry (CAN-SPAM). The prospect emails add it when set.
-  postalAddress: null,
+  // The postal address that commercial email must carry (CAN-SPAM). The prospect emails add it when set. The owner's,
+  // as in Stripe (2026-12-19); the same as ../../legal-src/settings.mjs (address).
+  postalAddress: "387 North Street, Pescadero, CA 94060",
 
   // The privacy notice. Needed before ads run: Meta's terms ask that a site using the pixel says so. The legal pages
   // are built from ../legal-src/ into the repository's legal/ folder and served at /legal on the same domain.

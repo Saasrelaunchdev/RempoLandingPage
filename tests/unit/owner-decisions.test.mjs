@@ -472,3 +472,19 @@ test("2026-12-19: the cold email page at /go: the VSL and one button first, the 
   assert.equal(buyPath("outbound-page"), "/go", "Stripe's Back link and the reminder no longer come back to /go");
   has(read("tools/render-landing.mjs"), /const FILES = \["index\.html", "go\/index\.html"\];/, "tools/render-landing.mjs no longer renders /go's case studies with the landing page's");
 });
+
+test("2026-12-19: the postal address in commercial email and the legal pages is the owner's, set the same in all three places", async () => {
+  const ADDRESS = "387 North Street, Pescadero, CA 94060";
+  const { default: legal } = await import("../../legal-src/settings.mjs");
+  const { default: site } = await import("../../meta/content/site.mjs");
+  const { SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
+  assert.equal(legal.address, ADDRESS, "legal-src/settings.mjs: the address changed");
+  assert.equal(site.postalAddress, ADDRESS, "meta/content/site.mjs: the prospect emails' address differs");
+  assert.equal(SETTINGS.postalAddress, ADDRESS, "api/_lib/checkout/config.mjs: the checkout reminder's address differs");
+  for (const p of ["legal/terms/index.html", "legal/privacy/index.html"]) {
+    assert.ok(read(p).includes(`Mail: ${ADDRESS}.`), `${p}: built without the address (node legal-src/tools/build.mjs)`);
+  }
+  const { reminderEmail } = await import("../../api/_lib/checkout/reminder.mjs");
+  assert.ok(reminderEmail({ firstName: "Tom", planLabel: "Done For You", billing: "monthly", profiles: 1, livemode: true }, { link: "https://rempo.io/start?resume=x" })
+    .text.endsWith(`Rempo, ${ADDRESS}`), "the checkout reminder no longer ends with the postal address");
+});
