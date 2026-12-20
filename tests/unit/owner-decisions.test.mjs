@@ -327,6 +327,8 @@ test("2026-12-12: the thank-you page books the setup call: \"You're in.\", Sam's
     "start/welcome/index.html: the onboarding link or the buyer's details are back, but the owner had the page book the setup call (2026-12-12)");
   const js = read("start/welcome.mjs");
   has(js, /export const VIDEO_PLAYBACK_ID = "[A-Za-z0-9]*";/, "start/welcome.mjs: the video's playback ID is no longer one constant");
+  // Sam's welcome video, the owner's public playback ID on Mux (2026-12-20)
+  has(js, /export const VIDEO_PLAYBACK_ID = "W1DADBYf5cgCnO7qrNm86A02zd2dvZl7spdcnWDnn003Y";/, "start/welcome.mjs: Sam's welcome video (the owner's Mux playback ID) is gone");
   has(js, /src: "\/assets\/vsl\.js"/, "start/welcome.mjs no longer plays the video through the VSL's player (assets/vsl.js)");
   has(js, /history\.replaceState\(/, "start/welcome.mjs no longer takes the session id out of the address");
   // Since 2026-12-17 (the owner's request) the calendar's form opens filled in with the four checkout details: see that
