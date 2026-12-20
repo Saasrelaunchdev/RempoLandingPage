@@ -59,7 +59,7 @@ These are the items in the spreadsheet shared with the business. Each answer goe
 | Plans to sell online | Stripe: prices are created only for those plans (a plan with no prices is not on sale) |
 | Done For You: $149 monthly per Google profile, $1,490 yearly, the $297 setup fee (decided, above); the tune-up add-on's price | Stripe prices with the lookup keys `rempo_dfy_monthly`, `rempo_dfy_annual`, `rempo_dfy_setup`, `rempo_gbp_tuneup` |
 | The Jumpstart | Engine software is no longer sold (owner, 2026-12-18): Done For You is the one monthly plan. The Jumpstart ($197 once, two weeks on the Google profile) is not sold online (owner, 2026-12-12): create no `rempo_jumpstart` price, so its buyers go to the call. The thank-you page is made for the monthly plan's setup call |
-| Sam's welcome video: the Mux playback ID | `VIDEO_PLAYBACK_ID` in `start/welcome.mjs` (until then the thank-you page shows the poster and no player) |
+| Sam's welcome video: the Mux playback ID | Set (owner, 2026-12-20): `VIDEO_PLAYBACK_ID` in `start/welcome.mjs`. A new cut of the video gets a new public playback ID there |
 | The setup-call calendar | Done (2026-12-17): "Launch Call – Onboarding", 30 minutes, booked on the page by picking a time (`api/setup-call.mjs`). Needs calendar access on `GHL_TOKEN` (below). Still on the owner's side in GoHighLevel, for the fallback booking page: the consent texts' template blanks and the form's Privacy Policy and Terms links, which point to example.com |
 | Guarantee | `SETTINGS.guarantee` in `api/_lib/checkout/config.mjs` (none is shown until it is set) |
 | Sales tax | If yes: Stripe Tax set up in Stripe, then `STRIPE_AUTOMATIC_TAX=true` in Vercel |

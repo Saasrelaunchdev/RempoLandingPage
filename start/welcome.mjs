@@ -15,9 +15,9 @@
 //   4. The video: once its playback ID is set below, the VSL's player script (/assets/vsl.js) loads Mux's player when the
 //      video is on screen, muted with "Tap for sound", Mux Data and its cookies off.
 
-// Sam's welcome video on Mux ("Rempo - welcome video (thank-you page).mp4", 0:54): the playback ID from the VSL's Mux
-// account, once the owner has uploaded it. Empty: the page shows the poster and no player.
-export const VIDEO_PLAYBACK_ID = "";
+// Sam's welcome video on Mux ("Rempo - welcome video (thank-you page).mp4", 0:54): its public playback ID, from the
+// owner (2026-12-20). Empty: the page shows the poster and no player.
+export const VIDEO_PLAYBACK_ID = "W1DADBYf5cgCnO7qrNm86A02zd2dvZl7spdcnWDnn003Y";
 // GoHighLevel's booking page for the same calendar, on the branded domain (SETTINGS.setupCall.widget in
 // api/_lib/checkout/config.mjs): shown only when the page cannot book itself
 export const SETUP_WIDGET = "https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI";

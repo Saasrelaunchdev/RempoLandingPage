@@ -72,7 +72,8 @@ const PHONE = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch:
 const PC = { viewport: { width: 1440, height: 900 } };
 
 // Opens the page. session: what /api/checkout answers about the session (an object, a status number, or "abort");
-// video: true sets a test playback ID; consent: "denied" | "granted" | "gpc"; mux: "hang" never answers the player.
+// video: true sets a test playback ID, otherwise none (the owner's real one is in the repository: each test chooses);
+// consent: "denied" | "granted" | "gpc"; mux: "hang" never answers the player.
 async function open(path = PAGE, { opts = PC, session, video = false, consent, mux, setup, before: prep } = {}) {
   const ctx = await browser.newContext(opts);
   const seen = { mux: [], trackers: [], api: [], requests: [] };
@@ -97,14 +98,13 @@ async function open(path = PAGE, { opts = PC, session, video = false, consent, m
     seen.calendar = (seen.calendar || []).concat(route.request().url());
     return route.fulfill({ status: 200, contentType: "text/html", body: WIDGET });
   });
-  if (video) {
-    await ctx.route(/\/start\/welcome\.mjs$/, async (route) => {
-      const res = await route.fetch();
-      const js = (await res.text()).replace('export const VIDEO_PLAYBACK_ID = "";', `export const VIDEO_PLAYBACK_ID = "${TEST_ID}";`);
-      assert.ok(js.includes(TEST_ID), "start/welcome.mjs: the playback ID constant moved, so the test could not set one");
-      return route.fulfill({ response: res, body: js });
-    });
-  }
+  await ctx.route(/\/start\/welcome\.mjs$/, async (route) => {
+    const res = await route.fetch();
+    const id = video ? TEST_ID : "";
+    const js = (await res.text()).replace(/export const VIDEO_PLAYBACK_ID = "[A-Za-z0-9]*";/, `export const VIDEO_PLAYBACK_ID = "${id}";`);
+    assert.ok(js.includes(`export const VIDEO_PLAYBACK_ID = "${id}";`), "start/welcome.mjs: the playback ID constant moved, so the test could not set it");
+    return route.fulfill({ response: res, body: js });
+  });
   if (consent === "gpc") await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true }));
   else if (consent) await ctx.addInitScript((ads) => localStorage.setItem("rm-consent", JSON.stringify({ v: 1, ads, at: new Date().toISOString(), src: "notice" })), consent);
   // Layout shifts and the largest paint, from the first moment
