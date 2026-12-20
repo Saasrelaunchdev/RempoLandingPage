@@ -504,3 +504,18 @@ test("2026-12-19: the legal name is Rempo LLC, the same in the legal pages, the 
   has(read("legal/terms/index.html"), /Rempo LLC/, "legal/terms: the Terms do not name Rempo LLC");
   has(read("customers/index.html"), /Rempo LLC/, "customers/: built without the company (node meta/tools/build.mjs)");
 });
+
+test("2026-12-20: the VSL is the owner's new cut (10:18), the same playback ID on the landing page, the Meta ads pages and /go", async () => {
+  const NEW = "vdAiV6qsh2pkf7uWbQYrHgngTA9xowzTKpvCv00yLswY", OLD = "NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo";
+  const { default: site } = await import("../../meta/content/site.mjs");
+  assert.equal(site.vsl.playbackId, NEW, "meta/content/site.mjs: site.vsl is not the new cut");
+  assert.equal(site.vsl.length, "10:18", "meta/content/site.mjs: the VSL's length");
+  const pages = ["index.html", "go/index.html", ...LANDING.filter((p) => p.startsWith("customers/"))];
+  for (const p of pages) {
+    const html = read(p);
+    assert.ok(html.includes(NEW), `${p}: the new VSL is not on the page (the Meta ads pages: node meta/tools/build.mjs)`);
+    assert.ok(!html.includes(OLD), `${p}: the first cut of the VSL is still on the page`);
+    hasNot(html, /10:27|10 minutes 27/, `${p}: the first cut's length (10:27) is still on the page`);
+  }
+  has(read("index.html"), /<small>10:18 · price included<\/small>/, "index.html: the badge no longer says 10:18, price included");
+});
