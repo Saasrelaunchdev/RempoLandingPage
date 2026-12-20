@@ -24,7 +24,7 @@ after(async () => { await browser?.close(); server?.close(); });
 
 const PHONE = { ...devices["iPhone 13"] };
 const PC = { viewport: { width: 1440, height: 900 } };
-const VSL = "NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo";
+const VSL = "vdAiV6qsh2pkf7uWbQYrHgngTA9xowzTKpvCv00yLswY";
 // What /api/checkout answers when Done For You is on sale, monthly only (owner, 2026-12-18)
 const OPEN = { open: true, mode: "test", reason: null,
   settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, setupWaivedOnline: true, supportEmail: "support@rempo.io" },

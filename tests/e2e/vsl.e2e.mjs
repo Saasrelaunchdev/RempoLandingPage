@@ -98,7 +98,7 @@ test("every page: the owner's line, nothing from Mux until the visitor reaches t
       }
       assert.match(await iframe.getAttribute("allow"), /\bautoplay\b/, `${at}: the frame may autoplay`);
       assert.equal(await iframe.getAttribute("referrerpolicy"), "strict-origin-when-cross-origin", `${at}: player.js needs the page's origin in the referrer`);
-      assert.ok((await iframe.getAttribute("title")).includes("10:27"), `${at}: the player has a title with its length`);
+      assert.ok((await iframe.getAttribute("title")).includes("10:18"), `${at}: the player has a title with its length`);
       assert.equal(await page.locator(".vsl-frame .vsl-poster").getAttribute("src"), VSL.poster, `${at}: the poster`);
       await until(() => page.locator(".vsl-sound").isVisible(), `${at}: "Tap for sound" once it plays muted`);
       assert.deepEqual([...new Set(mux)].sort(), ["image.mux.com", "player.mux.com"], `${at}: only the poster and the player load from Mux`);
@@ -164,7 +164,7 @@ test("the hero keeps its animated picture and opens the VSL with sound in the vi
   assert.deepEqual(mux, [], "something loaded from Mux before the click");
   assert.ok(await page.locator("#hero-vsl .scene.sc-street").isVisible(), "the hero's animated street is gone");
   assert.equal(await page.locator("#hero-vsl .hero-face img").getAttribute("src"), "/media/vsl/rempo-vsl-founder.webp", "the badge lost the founder's face");
-  assert.match(await page.textContent("#hero-vsl .hero-play"), /Hear it from the founder\s*10:27 · price included/, "the badge's words");
+  assert.match(await page.textContent("#hero-vsl .hero-play"), /Hear it from the founder\s*10:18 · price included/, "the badge's words");
   await page.locator("#hero-vsl .hero-film").click();
   const dlg = page.locator("dialog.vsl-dlg");
   await dlg.waitFor({ state: "visible" });
@@ -186,7 +186,7 @@ test("the hero keeps its animated picture and opens the VSL with sound in the vi
 
 test("on a phone the hero's link opens the VSL in the video dialog, and the X closes it", async () => {
   const { ctx, page, mux, errors } = await open("/", PHONE);
-  assert.match(await page.textContent(".hero-watch button"), /Hear it from the founder \(10:27\)/, "the phone's link");
+  assert.match(await page.textContent(".hero-watch button"), /Hear it from the founder \(10:18\)/, "the phone's link");
   assert.equal(await page.locator(".hero-watch .hero-face img").getAttribute("src"), "/media/vsl/rempo-vsl-founder.webp", "the link lost the founder's face");
   await page.waitForTimeout(300);
   assert.deepEqual(mux, [], "something loaded from Mux before the tap");

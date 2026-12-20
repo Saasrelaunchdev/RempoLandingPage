@@ -98,11 +98,11 @@ export default {
   //   or { type: "youtube", id: "VIDEO_ID", length: "2 minutes", placement: "booked" }
   vsl: {
     type: "mux",
-    playbackId: "NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo",
-    // Mux's own frame at 10:22.6, until the branded thumbnail is at ../media/vsl/rempo-vsl-poster.jpg; then
+    playbackId: "vdAiV6qsh2pkf7uWbQYrHgngTA9xowzTKpvCv00yLswY",
+    // Mux's own frame at 10:13.6 (4.4 s before the end, as on the first cut), until the branded thumbnail is at ../media/vsl/rempo-vsl-poster.jpg; then
     // "/media/vsl/rempo-vsl-poster.jpg" here and in the master page's hero (index.html, data-vsl-poster)
-    poster: "https://image.mux.com/NFKcuMWVlaNh027S4g3QC2dKJwmmIZGiVBZ3kErj00sZo/thumbnail.jpg?time=622.6",
-    length: "10:27",
+    poster: "https://image.mux.com/vdAiV6qsh2pkf7uWbQYrHgngTA9xowzTKpvCv00yLswY/thumbnail.jpg?time=613.6",
+    length: "10:18",
     placement: "report"
   },
 
