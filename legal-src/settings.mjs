@@ -24,7 +24,7 @@ export default {
   // Mailboxes the documents give out. Create each one (or an alias that forwards) before the pages go live.
   emails: {
     privacy: "privacy@rempo.io",
-    support: "support@rempo.io",
+    support: "support@remposystem.com",   // support@rempo.io until 2026-12-25 (the founder's mailbox is on remposystem.com)
     legal: "legal@rempo.io"
   },
 

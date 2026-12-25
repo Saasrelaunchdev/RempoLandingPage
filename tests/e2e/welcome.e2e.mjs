@@ -162,7 +162,7 @@ test("nothing leads away: the header is the logo alone, and the page's only link
   const { ctx, page } = await open();
   assert.equal(await page.locator("header.hdr a").count(), 0, "a link in the header");
   const links = await page.locator("main a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  assert.ok(links.length > 0 && links.every((h) => h === "mailto:support@rempo.io"), `links in the page: ${links.join(", ")}`);
+  assert.ok(links.length > 0 && links.every((h) => h === "mailto:support@remposystem.com"), `links in the page: ${links.join(", ")}`);
   const foot = await page.locator("footer a").evaluateAll((as) => as.map((a) => [a.textContent.trim(), a.getAttribute("href")]));
   for (const [label, href] of [["Terms of Service", "/legal/terms"], ["Privacy Policy", "/legal/privacy"], ["Billing and cancellation", "/legal/billing"],
     ["Do Not Sell or Share My Personal Information", "/legal/privacy-choices"], ["Cookie settings", "/legal/privacy-choices#choices"]]) {
@@ -173,7 +173,7 @@ test("nothing leads away: the header is the logo alone, and the page's only link
 
 test("after paying: the session id leaves the address, the page shows nothing about the buyer, and a payment still clearing says so", async () => {
   // A server that still sent the buyer's details (as before 2026-12-12) would not get them on the page
-  const old = { paid: true, processing: false, expired: false, test: true, support: "support@rempo.io", firstName: "Tom", email: "tom@maplestreet.com",
+  const old = { paid: true, processing: false, expired: false, test: true, support: "support@remposystem.com", firstName: "Tom", email: "tom@maplestreet.com",
     business: "Maple Street Plumbing", onboardingUrl: "https://link.example.com/onboarding?first_name=Tom", emailed: true };
   for (const [size, opts] of [["phone", PHONE], ["pc", PC]]) {
     const prep = (page) => page.addInitScript(() => { if (window === window.top) sessionStorage.setItem("st-form", JSON.stringify({ firstName: "Tom" })); });

@@ -28,7 +28,7 @@ after(async () => { await browser?.close(); server?.close(); });
 
 // What /api/checkout answers /start when Done For You is on sale (the shape of publicPlan() in api/_lib/checkout/stripe.mjs)
 const OPEN = { open: true, mode: "test", reason: null,
-  settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, setupWaivedOnline: true, supportEmail: "support@rempo.io" },
+  settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, setupWaivedOnline: true, supportEmail: "support@remposystem.com" },
   plans: { "done-for-you": { id: "done-for-you", label: "Done For You", blurb: "Our team runs your Google reviews for you.", includes: ["Setup done by our team"],
     mode: "subscription", currency: "usd", monthly: { amount: 14900, name: "Done For You" }, annual: { amount: 149000, name: "Done For You" },
     setup: { amount: 29700, name: "Setup" } } } };
@@ -46,7 +46,7 @@ async function checkoutOpen(context, orders = []) {
       return json({ ok: true, url: `${base}/start/welcome?session_id=cs_test_e2eSession000001`, plan: "done-for-you", billing: "monthly" });
     }
     if (url.searchParams.get("session_id")) {
-      return json({ paid: true, processing: false, expired: false, test: true, support: "support@rempo.io",
+      return json({ paid: true, processing: false, expired: false, test: true, support: "support@remposystem.com",
         prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" } });
     }
     return json(OPEN);
