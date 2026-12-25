@@ -143,7 +143,7 @@ Only the two checkout functions use it; the lead forms keep the publishable key.
 
 The site sends the buyer's onboarding email and the checkout reminder with the Resend key the lead forms already use
 (`RESEND_API_KEY`). It goes
-out as "Rempo" from the support address (`SETTINGS.supportEmail`, support@rempo.io) when that address is on the same
+out as "Rempo" from the support address (`SETTINGS.supportEmail`, support@remposystem.com) when that address is on the same
 domain as `LEAD_NOTIFY_FROM`, otherwise from the `LEAD_NOTIFY_FROM` address; replies go to the support address.
 `ONBOARDING_EMAIL_FROM` picks another sender. Resend delivers to buyers only from a **verified domain** (Resend >
 Domains). Its test sender, `onboarding@resend.dev`, reaches only the Resend account's own inbox.

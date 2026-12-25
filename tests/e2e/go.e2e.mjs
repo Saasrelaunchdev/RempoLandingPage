@@ -27,7 +27,7 @@ const PC = { viewport: { width: 1440, height: 900 } };
 const VSL = "vdAiV6qsh2pkf7uWbQYrHgngTA9xowzTKpvCv00yLswY";
 // What /api/checkout answers when Done For You is on sale, monthly only (owner, 2026-12-18)
 const OPEN = { open: true, mode: "test", reason: null,
-  settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, setupWaivedOnline: true, supportEmail: "support@rempo.io" },
+  settings: { maxProfiles: 2, guarantee: null, setupPerProfile: false, setupWaivedOnAnnual: true, setupWaivedOnline: true, supportEmail: "support@remposystem.com" },
   plans: { "done-for-you": { id: "done-for-you", label: "Done For You", blurb: "Our team runs your Google reviews for you.", includes: ["Setup done by our team"],
     mode: "subscription", currency: "usd", monthly: { amount: 14900, name: "Done For You" }, setup: { amount: 29700, name: "Setup" } } } };
 const RESUMED = { resume: { answers: { profiles: "1", software: "yes", runs: "handle" }, billing: "monthly", firstName: "Tom", business: "Maple Street Plumbing",
@@ -46,7 +46,7 @@ async function open(path, { opts = PHONE, resume = RESUMED } = {}) {
       return json({ ok: true, url: `${base}/start/welcome?session_id=cs_test_e2eSession000001`, plan: "done-for-you", billing: "monthly" });
     }
     if (url.searchParams.get("resume")) return json(resume);
-    if (url.searchParams.get("session_id")) return json({ paid: true, processing: false, expired: false, test: true, support: "support@rempo.io" });
+    if (url.searchParams.get("session_id")) return json({ paid: true, processing: false, expired: false, test: true, support: "support@remposystem.com" });
     return json(OPEN);
   });
   const page = await ctx.newPage();
@@ -70,7 +70,7 @@ test("the first screen on a phone: the promise, the founder's video and one butt
   assert.equal(await page.locator("header.hdr a").count(), 0, "the header holds a link");
   // The only ways off the page: the legal links, the support address and the call for 3 or more locations
   const away = await page.$$eval("a[href]", (as) => as.map((a) => a.getAttribute("href")).filter((h) => !h.startsWith("#")));
-  for (const h of away) assert.match(h, /^(\/legal(\/|$)|mailto:support@rempo\.io|\/case-studies\/|\/#try)/, `a link leads away: ${h}`);
+  for (const h of away) assert.match(h, /^(\/legal(\/|$)|mailto:support@remposystem\.com|\/case-studies\/|\/#try)/, `a link leads away: ${h}`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

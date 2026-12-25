@@ -519,3 +519,34 @@ test("2026-12-20: the VSL is the owner's new cut (10:18), the same playback ID o
   }
   has(read("index.html"), /<small>10:18 · price included<\/small>/, "index.html: the badge no longer says 10:18, price included");
 });
+
+test("2026-12-25: buyers see support@remposystem.com: the thank-you page, /go, the buyer emails and the legal pages", async () => {
+  const { SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
+  const { default: legal } = await import("../../legal-src/settings.mjs");
+  assert.equal(SETTINGS.supportEmail, "support@remposystem.com", "api/_lib/checkout/config.mjs: the support address changed");
+  assert.equal(legal.emails.support, "support@remposystem.com", "legal-src/settings.mjs: the legal pages' support address changed");
+  for (const p of ["start/welcome/index.html", "go/index.html", "legal/terms/index.html", "legal/billing/index.html"]) {
+    const html = read(p);
+    assert.ok(html.includes("mailto:support@remposystem.com"), `${p}: the support address is not support@remposystem.com (legal/: node legal-src/tools/build.mjs)`);
+    assert.ok(!html.includes("support@rempo.io"), `${p}: the old support address is back`);
+  }
+});
+
+test("2026-12-25: the logo is the founder's own mark on every page, footer and tab icon", () => {
+  const NEW = 'd="M16.9 48.6V13.4H30.3a9.2 9.2 0 0 1 0 18.4H27.9L37.3 46.6 50.4 29.8"', OLD = "M17.5 47V17h9";
+  const marks = ["index.html", "start/index.html", "start/welcome/index.html", "go/index.html", "meta/src/partials/symbols.svg", "legal-src/partials/logo.svg",
+    "meta/src/assets/favicon.svg", "legal-src/assets/favicon.svg", "customers/index.html", "customers/assets/favicon.svg", "legal/terms/index.html", "legal/assets/favicon.svg"];
+  for (const p of marks) {
+    const s = read(p);
+    assert.ok(s.includes(NEW), `${p}: the founder's mark is not there (customers/ and legal/: rebuild them)`);
+    assert.ok(!s.includes(OLD), `${p}: the old mark is back`);
+  }
+  assert.ok(read("assets/proof-shell.mjs").includes(NEW.replace(/"/g, '\\"')), "assets/proof-shell.mjs: the case study pages lost the founder's mark");
+  // The tab icon in every page that carries it inline: the same mark, base64
+  const fav = Buffer.from(/data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/.exec(read("index.html"))[1], "base64").toString();
+  assert.ok(fav.includes(NEW), "index.html: the tab icon is not the founder's mark");
+  for (const p of ["start/index.html", "start/welcome/index.html", "go/index.html", "admin/index.html", "assets/proof-shell.mjs"]) {
+    const b = /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/.exec(read(p));
+    assert.ok(b && Buffer.from(b[1], "base64").toString().includes(NEW), `${p}: the tab icon is not the founder's mark`);
+  }
+});

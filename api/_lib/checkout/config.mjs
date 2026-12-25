@@ -80,7 +80,7 @@ export const SETTINGS = {
   // Needed from the business: the guarantee, one sentence, shown above the pay button and inside Stripe's checkout.
   // Until the business and its attorney settle the terms, no guarantee is shown anywhere.
   guarantee: null,
-  supportEmail: "support@rempo.io", // the same mailbox as legal-src/settings.mjs (emails.support)
+  supportEmail: "support@remposystem.com", // the same mailbox as legal-src/settings.mjs (emails.support); support@rempo.io until 2026-12-25
   // The postal address the checkout reminder email ends with (CAN-SPAM asks a commercial email for one): the owner's, as
   // in Stripe (2026-12-19). The owner keeps it to the Stripe-related things: here, not on the legal pages
   // (legal-src/settings.mjs, address) or in the prospect emails (meta/content/site.mjs, postalAddress).

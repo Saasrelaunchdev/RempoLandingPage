@@ -57,7 +57,7 @@ export function onboardingEmailNotReady(cfg) {
   if (!cfg.on) return "switched off with ONBOARDING_EMAIL=off: the founder's GoHighLevel sends it";
   switch (cfg.problem) {
     case "no-key": return "RESEND_API_KEY is not set in Vercel (the Resend key the lead forms use)";
-    case "no-from": return "LEAD_NOTIFY_FROM is not set in Vercel: an address on your domain verified in Resend, like Rempo Leads <leads@rempo.io>";
+    case "no-from": return "LEAD_NOTIFY_FROM is not set in Vercel: an address on your domain verified in Resend, like Rempo Leads <leads@remposystem.com>";
     case "bad-from": return "ONBOARDING_EMAIL_FROM is not an email address like Rempo <hello@rempo.io>";
     case "test-sender": return "the sender is Resend's test address (resend.dev), which delivers only to your own inbox: verify your domain in Resend and send from it";
     default: return "";

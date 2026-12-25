@@ -30,7 +30,7 @@ function env(extra = {}) {
     STRIPE_SECRET_KEY: freshKey(), STRIPE_WEBHOOK_SECRET: WHSEC,
     SUPABASE_URL: "https://proj.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_unit", SUPABASE_SECRET_KEY: "sb_secret_unit",
     GHL_TOKEN: "pit-unit-token", GHL_LOCATION_ID: "loc_unit",
-    RESEND_API_KEY: "re_unit", LEAD_NOTIFY_FROM: "Rempo <leads@rempo.io>", LEAD_NOTIFY_TO: "team@rempo.io",
+    RESEND_API_KEY: "re_unit", LEAD_NOTIFY_FROM: "Rempo <leads@remposystem.com>", LEAD_NOTIFY_TO: "team@rempo.io",
     SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/T/B/x"
   }, extra);
   for (const [k, v] of Object.entries(extra)) if (v === undefined) delete process.env[k];
@@ -303,7 +303,7 @@ test("GET /api/checkout?session_id: the thank-you page learns whether the paymen
   env();
   stub([[at("api.stripe.com", "/v1/checkout/sessions/cs_test_a1PaidSession0001"), () => ({ body: SESSION() })]]);
   const r = await call(req({ url: "/api/checkout?session_id=cs_test_a1PaidSession0001" }));
-  assert.deepEqual(r.data, { paid: true, processing: false, expired: false, test: true, support: "support@rempo.io",
+  assert.deepEqual(r.data, { paid: true, processing: false, expired: false, test: true, support: "support@remposystem.com",
     prefill: { firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", business: "Maple Street Plumbing" } });
   assert.doesNotMatch(JSON.stringify(r.data), /onboarding|facebook|handle|Tom Maple|v_abc/i, "no link, no answers, no campaign, no other detail");
   // A checkout the buyer did not finish: no details
@@ -357,25 +357,25 @@ test("the health report says whether the onboarding email's domain is verified i
   const base = [stripePrices, [at("proj.supabase.co", "/rest/v1/rpc/checkout_health"), () => ({ body: "checkout v2" })],
     [at("services.leadconnectorhq.com", "/contacts/"), () => ({ body: { contacts: [] } })]];
   const domains = (answer) => [at("api.resend.com", "/domains"), answer];
-  stub([...base, domains(() => ({ body: { data: [{ id: "d_1", name: "rempo.io", status: "verified" }] } }))]);
+  stub([...base, domains(() => ({ body: { data: [{ id: "d_1", name: "remposystem.com", status: "verified" }] } }))]);
   let r = await call(req({ url: "/api/checkout?health=1" }));
   assert.deepEqual({ ok: r.data.onboardingEmail.ok, domain: r.data.onboardingEmail.domain, status: r.data.onboardingEmail.domainStatus },
-    { ok: true, domain: "rempo.io", status: "verified" });
+    { ok: true, domain: "remposystem.com", status: "verified" });
   assert.equal(r.data.ready, true);
-  stub([...base, domains(() => ({ body: { data: [{ id: "d_2", name: "remposystem.com", status: "verified" }] } }))]);
+  stub([...base, domains(() => ({ body: { data: [{ id: "d_2", name: "rempo.io", status: "verified" }] } }))]);
   r = await call(req({ url: "/api/checkout?health=1" }));
-  assert.equal(r.data.onboardingEmail.ok, false, "rempo.io is not in Resend: no buyer gets the email");
+  assert.equal(r.data.onboardingEmail.ok, false, "remposystem.com is not in Resend: no buyer gets the email");
   assert.equal(r.data.onboardingEmail.domainStatus, "not-added");
-  assert.match(r.data.onboardingEmail.fix, /Add rempo\.io in Resend \(Domains\)/);
+  assert.match(r.data.onboardingEmail.fix, /Add remposystem\.com in Resend \(Domains\)/);
   assert.equal(r.data.ready, false);
-  stub([...base, domains(() => ({ body: { data: [{ id: "d_1", name: "rempo.io", status: "pending" }] } }))]);
+  stub([...base, domains(() => ({ body: { data: [{ id: "d_1", name: "remposystem.com", status: "pending" }] } }))]);
   r = await call(req({ url: "/api/checkout?health=1" }));
-  assert.match(r.data.onboardingEmail.fix, /rempo\.io is "pending" in Resend, not verified/);
+  assert.match(r.data.onboardingEmail.fix, /remposystem\.com is "pending" in Resend, not verified/);
   // A key that may only send cannot list the domains: the report says to look in Resend, without failing
   stub([...base, domains(() => ({ status: 401, body: { name: "restricted_api_key", message: "This API key is restricted to only send emails" } }))]);
   r = await call(req({ url: "/api/checkout?health=1" }));
   assert.equal(r.data.onboardingEmail.ok, true);
-  assert.match(r.data.onboardingEmail.check, /Make sure rempo\.io shows "Verified" in Resend/);
+  assert.match(r.data.onboardingEmail.check, /Make sure remposystem\.com shows "Verified" in Resend/);
 });
 
 /* ---------- /api/stripe-webhook ---------- */
@@ -455,8 +455,8 @@ test("a paid buyer is emailed the link to their thank-you page once, from Rempo,
   assert.equal(sent.length, 1);
   const m = JSON.parse(sent[0].body);
   assert.deepEqual(m.to, ["tom@maplestreet.com"]);
-  assert.equal(m.from, "Rempo <support@rempo.io>", "the support address, on the domain LEAD_NOTIFY_FROM proves is verified");
-  assert.equal(m.reply_to, "support@rempo.io");
+  assert.equal(m.from, "Rempo <support@remposystem.com>", "the support address, on the domain LEAD_NOTIFY_FROM proves is verified");
+  assert.equal(m.reply_to, "support@remposystem.com");
   assert.equal(sent[0].headers["idempotency-key"], "onboarding-cs_test_a1PaidSession0001");
   assert.equal(m.subject, "[TEST] You're in, Tom: book your Rempo setup call");
   // The same link Stripe sends the buyer to after paying: their own thank-you page, where the setup call is booked
@@ -596,7 +596,7 @@ test("an onboarding email that failed is tried again with Stripe's retry", async
 test("the onboarding email's sender: the support address on the verified domain, else LEAD_NOTIFY_FROM; ONBOARDING_EMAIL_FROM wins", () => {
   env();
   assert.deepEqual((({ ok, from, replyTo, sender }) => ({ ok, from, replyTo, sender }))(onboardingEmailConfig()),
-    { ok: true, from: "Rempo <support@rempo.io>", replyTo: "support@rempo.io", sender: "the support address" });
+    { ok: true, from: "Rempo <support@remposystem.com>", replyTo: "support@remposystem.com", sender: "the support address" });
   env({ LEAD_NOTIFY_FROM: "Rempo Leads <leads@mail.rempo-notices.com>" });
   assert.equal(onboardingEmailConfig().from, "Rempo <leads@mail.rempo-notices.com>", "another domain: the lead sender, which Resend is known to accept");
   env({ ONBOARDING_EMAIL_FROM: "Ali at Rempo <ali@rempo.io>" });
@@ -703,8 +703,8 @@ test("an abandoned checkout: the team is told, and a buyer who agreed to email g
   const [sent] = mails(calls, "reminder");
   const m = JSON.parse(sent.body);
   assert.deepEqual(m.to, ["tom@maplestreet.com"]);
-  assert.equal(m.from, "Rempo <support@rempo.io>");
-  assert.equal(m.reply_to, "support@rempo.io");
+  assert.equal(m.from, "Rempo <support@remposystem.com>");
+  assert.equal(m.reply_to, "support@remposystem.com");
   assert.equal(sent.headers["idempotency-key"], "reminder-cs_test_b2ExpiredSession01");
   assert.equal(m.subject, "[TEST] Pick up where you left off, Tom: your Rempo signup");
   assert.match(m.text, /Finish my signup: https:\/\/rempo\.io\/start\?resume=cs_test_b2ExpiredSession01\n/);
