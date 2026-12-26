@@ -342,9 +342,10 @@ test("2026-12-17: the setup-call calendar is the owner's GoHighLevel calendar; i
   const markup = page.replace(/<!--[^]*?-->/g, "");
   // Since the owner's later choice of the same day (pick a time and confirm, its own test below) GoHighLevel's booking
   // page is the fallback, put in by the script, no longer in the page's HTML
-  has(read("start/welcome.mjs"), /export const SETUP_WIDGET = "https:\/\/link\.remposystem\.com\/widget\/booking\/Yo2islxRaK5uA9ip2EiI";/,
-    "start/welcome.mjs: the owner's setup-call calendar (Launch Call – Onboarding) is gone or changed");
-  has(read("api/_lib/checkout/config.mjs"), /calendarId: "Yo2islxRaK5uA9ip2EiI",/, "api/_lib/checkout/config.mjs: the setup call's calendar changed");
+  // The calendar: "Setup Call - Outbound" for every buyer since 2026-12-26 ("Launch Call – Onboarding" until then)
+  has(read("start/welcome.mjs"), /export const SETUP_WIDGET = "https:\/\/link\.remposystem\.com\/widget\/booking\/510PPpp7zUPvdLO56A5w";/,
+    "start/welcome.mjs: the owner's setup-call calendar (Setup Call - Outbound) is gone or changed");
+  has(read("api/_lib/checkout/config.mjs"), /calendarId: "510PPpp7zUPvdLO56A5w",/, "api/_lib/checkout/config.mjs: the setup call's calendar changed");
   hasNot(markup, /form_embed\.js|<script[^>]+(remposystem|msgsndr|leadconnectorhq)/, "start/welcome/index.html loads GoHighLevel's script into the page");
   hasNot(markup, /data-calendar-pending|support@rempo\.io<\/a>\.<\/p>\s*<\/div>\s*<\/section>/, "start/welcome/index.html: a stand-in or an email takes the calendar's place again");
   const js = read("start/welcome.mjs");
@@ -574,4 +575,13 @@ test("2026-12-26: Stripe's webhook is the www address, and the health report rea
   const guide = read("checkout/README.md");
   assert.ok(guide.includes("Add endpoint: `https://www.rempo.io/api/stripe-webhook`"), "checkout/README.md: the webhook must be the www address");
   assert.ok(!guide.includes("Add endpoint: `https://rempo.io/api/stripe-webhook`"), "checkout/README.md gives the address that redirects again");
+});
+
+test("2026-12-26: every buyer books on \"Setup Call - Outbound\"; a call on \"Launch Call – Onboarding\" still counts", async () => {
+  const { SETTINGS } = await import("../../api/_lib/checkout/config.mjs");
+  assert.equal(SETTINGS.setupCall.calendarId, "510PPpp7zUPvdLO56A5w", "the setup call's calendar is not Setup Call - Outbound");
+  assert.equal(SETTINGS.setupCall.widget, "https://link.remposystem.com/widget/booking/510PPpp7zUPvdLO56A5w");
+  assert.deepEqual(SETTINGS.setupCall.earlierCalendarIds, ["Yo2islxRaK5uA9ip2EiI"], "a call booked on Launch Call – Onboarding must still count");
+  assert.equal(SETTINGS.setupCall.minutes, 30);
+  assert.ok(read("start/welcome.mjs").includes('SETUP_WIDGET = "https://link.remposystem.com/widget/booking/510PPpp7zUPvdLO56A5w"'));
 });

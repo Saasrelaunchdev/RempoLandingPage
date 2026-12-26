@@ -40,7 +40,7 @@ const TEST_ID = "WelcomeTestPlayback0123456789";
 // GoHighLevel's booking widget, as the page meets it (the live one, checked on 2026-12-17, behaves the same): it says
 // "[iFrameResizerChild]Ready", waits for the page's opening message, answers with its height and reports a new one when
 // the visitor moves on (here, after 400 ms); it asks the page for its details ("fetch-query-params") and keeps the answer.
-const CAL_SRC = "https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI";
+const CAL_SRC = "https://link.remposystem.com/widget/booking/510PPpp7zUPvdLO56A5w";
 const WIDGET = `<!doctype html><meta charset="utf-8"><body style="margin:0;font:16px sans-serif">Pick a date<script>
   window.got = []; window.prefill = null;
   addEventListener("message", (e) => {
