@@ -1,5 +1,5 @@
 // The setup call, booked on the thank-you page (owner, 2026-12-17: pick a time and confirm, no form to fill in again).
-// The founder's GoHighLevel calendar "Launch Call – Onboarding" gives its open times; the chosen one is booked for the
+// The founder's GoHighLevel calendar "Setup Call - Outbound" (since 2026-12-26) gives its open times; the chosen one is booked for the
 // buyer's contact, the one the Stripe webhook hands off (matched by email or phone), with GoHighLevel's own notifications.
 // Used by api/setup-call.mjs and by /api/checkout?health=1.
 //
@@ -38,14 +38,14 @@ export async function openTimes(cfg, { timezone, now = Date.now(), days = SETTIN
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// The contact's setup call still to come on this calendar, if there is one: { id, startTime } or null. A second tap, a
-// reload or a second tab books nothing more.
+// The contact's setup call still to come on this calendar, or on the one before it (a call booked there still counts),
+// if there is one: { id, startTime } or null. A second tap, a reload or a second tab books nothing more.
 export async function bookedCall(cfg, contactId, { now = Date.now() } = {}) {
   const r = await ghlCall(cfg, "GET", `/contacts/${encodeURIComponent(contactId)}/appointments`, undefined, 8000);
   if (r.status < 200 || r.status >= 300) throw Object.assign(failed("contact appointments", r), { status: r.status });
   const events = (r.data && Array.isArray(r.data.events) && r.data.events) || [];
-  const calendarId = setupCalendarId();
-  const live = events.filter((e) => e && e.calendarId === calendarId && !e.deleted
+  const calendars = new Set([setupCalendarId(), ...(SETTINGS.setupCall.earlierCalendarIds || [])]);
+  const live = events.filter((e) => e && calendars.has(e.calendarId) && !e.deleted
     && !/cancel|invalid|noshow/i.test(String(e.appointmentStatus || e.appoinmentStatus || e.status || ""))
     && Date.parse(e.endTime || e.startTime) > now);
   live.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));

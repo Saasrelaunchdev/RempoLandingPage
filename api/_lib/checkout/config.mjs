@@ -88,14 +88,17 @@ export const SETTINGS = {
   // The company's legal name, as in Stripe (owner, 2026-12-19), the same as legal-src/settings.mjs (legalName): the
   // checkout reminder's last line names it with the postal address
   legalName: "Rempo LLC",
-  // The setup call, booked on the thank-you page (owner, 2026-12-17): the founder's GoHighLevel calendar "Launch Call –
-  // Onboarding" in the "Rempo" sub-account. The page shows its open times and books the chosen one for the buyer's
-  // contact (api/setup-call.mjs). widget: the same calendar's booking page on the branded domain, which the page shows
-  // instead only when it cannot book itself (opened without a purchase, or GoHighLevel not reachable with GHL_TOKEN).
-  // GHL_SETUP_CALENDAR_ID in Vercel overrides the id.
+  // The setup call, booked on the thank-you page (owner, 2026-12-17): since 2026-12-26 the founder's GoHighLevel calendar
+  // "Setup Call - Outbound" (setup-call-rempo, 30 minutes) in the "Rempo" sub-account, for every buyer from every page.
+  // The page shows its open times and books the chosen one for the buyer's contact (api/setup-call.mjs). widget: the
+  // same calendar's booking page on the branded domain, which the page shows instead only when it cannot book itself
+  // (opened without a purchase, or GoHighLevel not reachable with GHL_TOKEN). GHL_SETUP_CALENDAR_ID in Vercel overrides
+  // the id. earlierCalendarIds: "Launch Call – Onboarding", the calendar until 2026-12-26 (it stays in GoHighLevel for
+  // the founder's Meta local ad): a call a buyer booked on it still counts, so they are not asked to book again.
   setupCall: {
-    calendarId: "Yo2islxRaK5uA9ip2EiI",
-    widget: "https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI",
+    calendarId: "510PPpp7zUPvdLO56A5w",
+    widget: "https://link.remposystem.com/widget/booking/510PPpp7zUPvdLO56A5w",
+    earlierCalendarIds: ["Yo2islxRaK5uA9ip2EiI"],
     minutes: 30,
     daysAhead: 30          // how far ahead the page asks for open times (GoHighLevel answers at most 31 days at a time)
   }

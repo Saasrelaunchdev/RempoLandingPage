@@ -1,6 +1,6 @@
 // /api/setup-call: the setup call, booked on the thank-you page (/start/welcome) with no form (owner, 2026-12-17).
 //
-//   GET ?timezone=America/Chicago   the open times of the founder's "Launch Call – Onboarding" calendar in GoHighLevel,
+//   GET ?timezone=America/Chicago   the open times of the founder's "Setup Call - Outbound" calendar in GoHighLevel,
 //                                   in the visitor's time zone: { ready: true, minutes, timezone, days: [{ date, slots }] }.
 //                                   { ready: false } when GoHighLevel cannot be asked (the page then shows GoHighLevel's
 //                                   own booking page instead). Nothing about anyone: the same for every visitor.
@@ -114,7 +114,7 @@ async function book(req, res) {
     const contact = await upsertContact(ghl, buyer);
     const already = await bookedCall(ghl, contact.id);
     if (already) return send(res, 200, { booked: true, startTime: already.startTime, already: true });
-    const title = `${s.livemode ? "" : "[TEST] "}Launch call: ${buyer.business || buyer.firstName || buyer.email}`.slice(0, 200);
+    const title = `${s.livemode ? "" : "[TEST] "}Setup call: ${buyer.business || buyer.firstName || buyer.email}`.slice(0, 200);
     const done = await bookCall(ghl, { contactId: contact.id, startTime, title });
     return send(res, 200, { booked: true, startTime: done.startTime });
   } catch (e) {

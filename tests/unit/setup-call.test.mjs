@@ -1,6 +1,6 @@
 // The setup call booked on the thank-you page (/api/setup-call, owner 2026-12-17: pick a time and confirm, no form),
 // with Stripe and GoHighLevel answered by fetch stubs, so this runs anywhere with no keys. The shapes are GoHighLevel's
-// API v2: free-slots answered as on the live "Launch Call – Onboarding" calendar, the appointment endpoints as documented.
+// API v2: free-slots answered as on the live setup-call calendar ("Launch Call – Onboarding" then, "Setup Call - Outbound" since 2026-12-26), the appointment endpoints as documented.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import setupCall from "../../api/setup-call.mjs";
@@ -97,7 +97,7 @@ test("POST: books the chosen time for this checkout's buyer, with what they gave
   assert.deepEqual(contact, { locationId: "loc_unit", source: "rempo.io checkout", firstName: "Tom", email: "tom@maplestreet.com", phone: "+15125550134", companyName: "Maple Street Plumbing" });
   const appt = calls.find((c) => c.url.pathname === "/calendars/events/appointments");
   assert.deepEqual(appt.body, { calendarId: CAL, locationId: "loc_unit", contactId: "c_1", startTime: "2099-12-18T08:00:00-06:00",
-    title: "[TEST] Launch call: Maple Street Plumbing", appointmentStatus: "confirmed", toNotify: true, ignoreFreeSlotValidation: false });
+    title: "[TEST] Setup call: Maple Street Plumbing", appointmentStatus: "confirmed", toNotify: true, ignoreFreeSlotValidation: false });
   assert.equal(appt.headers.version, "2021-04-15");
   // Booked only after the checkout was read, and only after the contact's own appointments were checked
   const order = calls.map((c) => c.url.pathname);
@@ -113,6 +113,19 @@ test("POST: one call per buyer: a second tap, a reload or a second tab gets the 
     { id: "appt_9", calendarId: CAL, startTime: "2099-12-19T09:00:00-06:00", endTime: "2099-12-19T09:30:00-06:00", appoinmentStatus: "confirmed" }])]);
   const r = await call(setupCall, post(BOOK));
   assert.deepEqual(r.data, { booked: true, startTime: "2099-12-19T09:00:00-06:00", already: true });
+  assert.ok(!calls.some((c) => c.url.pathname === "/calendars/events/appointments"), "a second appointment was made");
+});
+
+// The calendar changed on 2026-12-26 ("Launch Call – Onboarding" to "Setup Call - Outbound"): a call a buyer booked on
+// the earlier one still counts, so nobody is asked to book a second call
+test("a call booked on the earlier calendar still counts: shown as booked, nothing booked again", async () => {
+  env();
+  const [earlier] = SETTINGS.setupCall.earlierCalendarIds;
+  assert.equal(earlier, "Yo2islxRaK5uA9ip2EiI");
+  assert.notEqual(CAL, earlier);
+  const calls = stub([stripeSession(), upsert, created, appointments([
+    { id: "appt_old_cal", calendarId: earlier, startTime: "2099-12-20T09:00:00-06:00", endTime: "2099-12-20T09:30:00-06:00", appointmentStatus: "confirmed" }])]);
+  assert.deepEqual((await call(setupCall, post(BOOK))).data, { booked: true, startTime: "2099-12-20T09:00:00-06:00", already: true });
   assert.ok(!calls.some((c) => c.url.pathname === "/calendars/events/appointments"), "a second appointment was made");
 });
 

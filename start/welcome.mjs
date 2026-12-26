@@ -20,7 +20,7 @@
 export const VIDEO_PLAYBACK_ID = "W1DADBYf5cgCnO7qrNm86A02zd2dvZl7spdcnWDnn003Y";
 // GoHighLevel's booking page for the same calendar, on the branded domain (SETTINGS.setupCall.widget in
 // api/_lib/checkout/config.mjs): shown only when the page cannot book itself
-export const SETUP_WIDGET = "https://link.remposystem.com/widget/booking/Yo2islxRaK5uA9ip2EiI";
+export const SETUP_WIDGET = "https://link.remposystem.com/widget/booking/510PPpp7zUPvdLO56A5w";
 
 const CLEARING = "Your payment is still clearing. We'll email you as soon as it goes through.";
 const $ = (s, r = document) => r.querySelector(s);
