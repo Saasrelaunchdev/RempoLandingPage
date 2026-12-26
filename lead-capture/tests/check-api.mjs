@@ -24,9 +24,9 @@ const ok = (name, cond, info = "") => { if (cond) { pass++; console.log(`ok   ${
 let calls = [], answer = {};
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
-  const svc = u.includes("/rest/v1/") ? "supabase" : u.startsWith("https://api.resend.com/") ? "resend" : u.startsWith("https://hooks.slack.com/") ? "slack" : "other";
+  const svc = u.includes("/rest/v1/") ? "supabase" : u.startsWith("https://api.resend.com/") ? "resend" : u.startsWith("https://hooks.slack.com/") ? "slack" : u.startsWith("https://services.leadconnectorhq.com/") ? "ghl" : "other";
   calls.push({ svc, url: u, headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null });
-  const a = answer[svc] || { status: 200, body: svc === "supabase" ? (u.endsWith("lead_capture_health") ? '"lead-capture v1"' : '"1b2c3d4e-0000-4000-8000-000000000000"') : svc === "slack" ? "ok" : '{"id":"e1"}' };
+  const a = answer[svc] || { status: 200, body: svc === "supabase" ? (u.endsWith("lead_capture_health") ? '"lead-capture v1"' : '"1b2c3d4e-0000-4000-8000-000000000000"') : svc === "slack" ? "ok" : svc === "ghl" ? (u.endsWith("/contacts/upsert") ? '{"contact":{"id":"ghl_c1","tags":[]}}' : "{}") : '{"id":"e1"}' };
   if (a.throw) throw a.throw === true ? new Error("network down") : a.throw;
   return new Response(a.body ?? "", { status: a.status });
 };
@@ -43,7 +43,7 @@ const ENV = {
 };
 const VERCEL = ["VERCEL_ENV", "VERCEL_GIT_COMMIT_REF", "VERCEL_GIT_COMMIT_SHA"];
 function setEnv(over = {}) {
-  for (const k of [...Object.keys(ENV), ...VERCEL]) delete process.env[k];
+  for (const k of [...Object.keys(ENV), ...VERCEL, "GHL_TOKEN", "GHL_LOCATION_ID"]) delete process.env[k];
   Object.assign(process.env, ENV, over);
   for (const [k, v] of Object.entries(over)) if (v === undefined) delete process.env[k];
 }
@@ -59,7 +59,7 @@ async function call(body = LEAD, { method = "POST", headers = {}, stream = false
   const res = { statusCode: 0, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(s) { this.raw = s || ""; try { this.body = s ? JSON.parse(s) : null; } catch { this.body = s; } } };
   await handler(req, res);
   const by = (svc) => calls.filter((c) => c.svc === svc);
-  return { status: res.statusCode, body: res.body, raw: res.raw, headers: res.headers, supabase: by("supabase"), resend: by("resend"), slack: by("slack"), other: by("other") };
+  return { status: res.statusCode, body: res.body, raw: res.raw, headers: res.headers, supabase: by("supabase"), resend: by("resend"), slack: by("slack"), ghl: by("ghl"), other: by("other") };
 }
 
 /* ---------- GET /api/lead: the health report ---------- */
@@ -203,6 +203,35 @@ if (SETTINGS.requireConsent) {
 setEnv(); answer = {};
 const all = [await call(), await call(undefined, { method: "GET" }), await call({ ...LEAD, work_email: "x" })];
 ok("no secret in any response", all.every((x) => SECRETS.every((s) => !x.raw.includes(s)) && !x.raw.includes("owner@gmail.com")));
+
+/* ---------- The founder's GoHighLevel (owner, 2026-12-26): leads who agreed to email go there too, so his workflows can
+   email the ones who do not buy. Only with that consent, and never in the way of the visitor's answer ---------- */
+{
+  console.error = () => {};
+  answer = {};
+  const SCORE = { form: "scorecard", name: "Tom Baker", email: "Tom@MapleStreet.com", company: "Maple Street Plumbing", trade: "plumbing", consentEmail: true, page: "https://rempo.io/#score", noticeVersion: "2026-11-08" };
+  const CALLF = { form: "book-call", name: "Tom Baker", phone: "(512) 555-0134", email: "tom@maplestreet.com", company: "Maple Street Plumbing", consentPhone: true, consentEmail: false, page: "https://rempo.io/" };
+  setEnv();
+  let g = await call(SCORE);
+  ok("GoHighLevel not set up: nothing sent there, the lead is fine", g.status === 200 && g.ghl.length === 0);
+  setEnv({ GHL_TOKEN: "pit-lead-SECRET", GHL_LOCATION_ID: "loc_lead" });
+  g = await call(SCORE);
+  const up = g.ghl.find((c) => c.url.endsWith("/contacts/upsert")), tags = g.ghl.find((c) => c.url.endsWith("/tags")), note = g.ghl.find((c) => c.url.endsWith("/notes"));
+  ok("scorecard: the lead goes to GoHighLevel (email, first and last name, business)", g.status === 200 && up && up.body.email === "tom@maplestreet.com"
+    && up.body.firstName === "Tom" && up.body.lastName === "Baker" && up.body.companyName === "Maple Street Plumbing", JSON.stringify(up && up.body));
+  ok("scorecard: tagged rempo-lead, rempo-lead-scorecard, rempo-from-landing-page, rempo-email-ok", tags && ["rempo-lead", "rempo-lead-scorecard", "rempo-from-landing-page", "rempo-email-ok"].every((t) => tags.body.tags.includes(t)), JSON.stringify(tags && tags.body));
+  ok("scorecard: a note says which form and what they answered", note && /the scorecard on the landing page/.test(note.body.body) && /trade = plumbing/.test(note.body.body), note && note.body.body);
+  ok("GoHighLevel's token is never in the answer", !g.raw.includes("pit-lead-SECRET"));
+  g = await call(CALLF);
+  ok("call form without the email box: not sent to GoHighLevel", g.status === 200 && g.ghl.length === 0);
+  g = await call({ ...CALLF, consentEmail: true });
+  ok("call form with the email box: sent, tagged rempo-lead-book-call and rempo-call-ok", g.status === 200 && g.ghl.some((c) => c.url.endsWith("/tags") && c.body.tags.includes("rempo-lead-book-call") && c.body.tags.includes("rempo-call-ok")));
+  answer = { ghl: { status: 500, body: '{"message":"down"}' } };
+  g = await call(SCORE);
+  ok("GoHighLevel failing: the lead is still stored and ok", g.status === 200 && g.body.ok === true && g.supabase.length === 1);
+  answer = {};
+  setEnv();
+}
 
 console.error = quiet;
 console.log(`check-api: ${pass} passed, ${fail} failed`);

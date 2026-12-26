@@ -106,10 +106,17 @@ lookup key moved to it.
 - **Customer portal:** on, with cancel at the end of the period, update payment method, invoice history. Send me its link
   (placeholder 10).
 
-**3. The webhook.** Developers > Webhooks > Add endpoint: `https://rempo.io/api/stripe-webhook`, events
+**3. The webhook.** Developers > Webhooks > Add endpoint: `https://www.rempo.io/api/stripe-webhook`, events
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`. Its signing
 secret (`whsec_...`) is `STRIPE_WEBHOOK_SECRET`. Make one endpoint in test mode and one in live mode: each has its own
 secret.
+
+Use the `www` address. `rempo.io` redirects to `www.rempo.io`, and Stripe does not follow redirects: an endpoint on
+`https://rempo.io/...` fails every event, so no email goes out after a checkout while the pages themselves look fine
+(this guide gave the `rempo.io` address until 2026-12-26). Editing an endpoint's URL keeps its signing secret, so
+Vercel needs no change. `/api/checkout?health=1` reads the endpoint from Stripe (`stripe.webhook`) and says what to fix:
+a redirect, a missing event, a disabled endpoint, or none pointing at the site. Events that failed can be sent again
+from the endpoint's page in Stripe (Event deliveries > Resend).
 
 ## GoHighLevel (the founder's side)
 
@@ -130,6 +137,16 @@ secret.
    `rempo-checkout-abandoned` is optional, for anything after it; its link (the checkout filled in) is in the contact's
    note, and in a custom field once `GHL_CUSTOM_FIELDS` has `{"recovery_url":"<its field id>"}`. End that workflow
    when `rempo-paid` is added.
+6. **Form leads** (owner, 2026-12-26): people who fill in a form and agree to email reach GoHighLevel too, so a
+   workflow can email the ones who do not buy. The landing page's call form and scorecard, and the Meta ads page's Gap
+   Check and its call step, upsert the contact (matched by email or phone) with `rempo-lead`, `rempo-lead-<form>`
+   (`book-call`, `scorecard`, `meta-gap-report`, `meta-call`), `rempo-from-landing-page` or `rempo-from-meta-page`,
+   `rempo-email-ok`, and `rempo-call-ok` when they agreed to be called, and a note with what they answered. Only with
+   the email box ticked: the scorecard and the Gap Check require it; the call form leaves it optional (and does not show
+   it on phones); the Meta call step has no email box, so someone who asks for a call there without doing the Gap Check
+   is announced to the team but not sent to GoHighLevel. Start a workflow on `rempo-lead` (or one form's tag) and end it
+   when `rempo-paid` is added: a lead who buys gets it on the same contact. Its emails need their own unsubscribe link
+   (GoHighLevel adds one) and the postal address.
 
 ## Supabase
 

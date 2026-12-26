@@ -86,6 +86,7 @@ function customFields(cfg, values) {
 export async function upsertContact(cfg, c) {
   const body = { locationId: cfg.locationId, source: "rempo.io checkout" };
   if (c.firstName) body.firstName = c.firstName;
+  if (c.lastName) body.lastName = c.lastName;
   if (c.email) body.email = c.email;
   if (c.phone) body.phone = e164(c.phone);
   if (c.business) body.companyName = c.business;
@@ -177,5 +178,56 @@ export async function handOffAbandoned(cfg, p, link = p.recoveryUrl) {
     `Business: ${p.business || "(not given)"}. Agreed to email: yes${p.livemode ? "" : ". TEST MODE"}`,
     cameFrom(p)
   ].filter(Boolean).join("\n"));
+  return { contactId: c.id };
+}
+
+/* ---------- Form leads (owner, 2026-12-26) ----------
+   Someone who filled in a form on the landing page (the call form, the scorecard) or the Meta ads page (the Gap Check,
+   its call step) and agreed to email goes to the founder's GoHighLevel too: the contact, the lead tags his workflows can
+   start on, and a note with what they told us. Only with that email consent: the forms promise email only to those who
+   tick it (the scorecard and the Gap Check require it; the call form leaves it optional). A lead who later buys gets
+   rempo-paid on the same contact (GoHighLevel matches by email or phone), so his workflows can stop there. */
+export const LEAD_TAG = "rempo-lead";
+export const LEAD_FORMS = {
+  "book-call": { label: "the call form on the landing page", page: "landing-page" },
+  scorecard: { label: "the scorecard on the landing page", page: "landing-page" },
+  "meta-gap-report": { label: "the Gap Check on the Meta ads page (/customers)", page: "meta-page" },
+  "meta-call": { label: "the call step on the Meta ads page (/customers)", page: "meta-page" }
+};
+const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+
+// rempo-lead, rempo-lead-<form>, the page it came from, and the consents
+export function leadTags(lead) {
+  const f = LEAD_FORMS[lead.form];
+  return [LEAD_TAG, slug(lead.form) && `rempo-lead-${slug(lead.form)}`, f && `rempo-from-${f.page}`, "rempo-email-ok",
+    lead.consent && lead.consent.consentPhone === true && "rempo-call-ok"].filter(Boolean);
+}
+
+const shown = (v) => (Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? "" : String(v ?? "")).slice(0, 200);
+export function leadNote(lead, extra = []) {
+  const f = LEAD_FORMS[lead.form];
+  const skip = new Set(["page", "pageUrl", "visit", "noticeVersion", "tz", "tracking", "variant", "firstName"]);
+  const answers = Object.entries(lead.fields || {}).filter(([k, v]) => !skip.has(k) && shown(v)).slice(0, 20).map(([k, v]) => `${k} = ${shown(v)}`);
+  const page = lead.meta && (lead.meta.page || lead.meta.pageUrl);
+  const c = lead.consent || {};
+  return [
+    `Filled in ${f ? f.label : `the form "${lead.form}"`} (rempo.io); has not bought yet`,
+    `Business: ${lead.company || "(not given)"}`,
+    ...extra,
+    answers.length ? `Answers: ${answers.join("; ")}` : "",
+    lead.message ? `Message: ${String(lead.message).slice(0, 500)}` : "",
+    `Consent: email yes${c.consentPhone === true ? ", calls yes" : ""}${c.consentText === true ? ", texts about the call yes" : ""}${lead.fields && lead.fields.noticeVersion ? ` (notice ${lead.fields.noticeVersion})` : ""}`,
+    page ? `Page: ${String(page).slice(0, 300)}` : ""
+  ].filter(Boolean).join("\n");
+}
+
+// -> { contactId } or { skipped }. Never throws for a missing consent or connection; throws when GoHighLevel refuses.
+export async function handOffLead(cfg, lead, { extra = [] } = {}) {
+  if (!cfg || !cfg.ok) return { skipped: "GoHighLevel is not connected" };
+  if (!lead || !lead.email || !lead.consent || lead.consent.consentEmail !== true) return { skipped: "did not agree to email" };
+  const [first, ...rest] = String(lead.name || "").trim().split(/\s+/);
+  const c = await upsertContact(cfg, { firstName: first || "", lastName: rest.join(" "), email: lead.email, phone: lead.phone, business: lead.company });
+  await addTags(cfg, c.id, leadTags(lead));
+  await addNote(cfg, c.id, leadNote(lead, extra));
   return { contactId: c.id };
 }

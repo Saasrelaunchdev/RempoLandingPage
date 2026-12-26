@@ -19,6 +19,7 @@ import { normalize, HONEYPOT, EMAIL } from "./_lib/lead-fields.mjs";
 import { notifyConfig, notifyLead } from "./_lib/lead-notify.mjs";
 import { capiConfig, userData, capiEvent, sendCapi, FBC, FBP, EVENT_ID } from "./_lib/capi.mjs";
 import { prospectConfig, compose, sendProspect } from "./_lib/prospect-email.mjs";
+import { ghlConfig, handOffLead } from "../../api/_lib/checkout/ghl.mjs";
 import { evaluate, usPhone, dayAllowed, dayLabel, windowOf } from "../lib/gapcheck.mjs";
 import SURVEY from "../content/survey.mjs";
 import SITE from "../content/site.mjs";
@@ -143,9 +144,10 @@ export default async function handler(req, res) {
   const jobs = {
     notify: notifyLead(forNotice, stored ? { stored: true, id, site: SETTINGS.site } : { stored: false, reason, deployment: deployment(), healthUrl, site: SETTINGS.site }),
     capi: toMeta({ req, lead, ev, isCall, eventId, fbc, fbp, optedOut }),
-    prospect: toProspect({ lead, ev, slot, isCall, id })
+    prospect: toProspect({ lead, ev, slot, isCall, id }),
+    ghl: toGoHighLevel({ lead, ev, slot })
   };
-  const [n, , p] = await Promise.all([jobs.notify, jobs.capi, jobs.prospect]);
+  const [n, , p] = await Promise.all([jobs.notify, jobs.capi, jobs.prospect, jobs.ghl]);
   if (!stored && !(n.email || n.slack)) return send(res, 502, { error: "could not store the lead" });
   return send(res, 200, { ok: true, ...(stored ? {} : { stored: false }), confirmEmail: p === true });
 }
@@ -170,6 +172,19 @@ async function toMeta({ req, lead, ev, isCall, eventId, fbc, fbp, optedOut }) {
     custom: { content_name: isCall ? "Gap Report call" : "Gap Report", content_category: ev.tier, variant: lead.fields.variant || "" }
   });
   try { await sendCapi(cfg, [event]); return true; } catch (e) { console.error("Conversions API:", e && e.message); return false; }
+}
+
+/* ---------- The founder's GoHighLevel, for leads who agreed to email (owner, 2026-12-26): the Gap Check requires that
+   consent; the call step carries it only when ticked. It never holds up or fails the visitor's answer ---------- */
+async function toGoHighLevel({ lead, ev, slot }) {
+  const extra = [
+    `Gap Check: score ${ev.score}${ev.tierName ? ` (${ev.tierName})` : ""}${ev.service ? `, ${ev.service}` : ""}${lead.fields.city ? `, ${lead.fields.city}` : ""}${ev.qualified ? ", qualified" : ""}`,
+    slot ? `Asked for a call: ${dayLabel(slot.day)}, ${slot.window.label.toLowerCase()}` : ""
+  ].filter(Boolean);
+  try { return await handOffLead(ghlConfig(), lead, { extra }); } catch (e) {
+    console.error("GoHighLevel lead handoff:", e && e.message);
+    return { error: String(e && e.message) };
+  }
 }
 
 /* ---------- The prospect's email: the score now, or the call's details ---------- */
