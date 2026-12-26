@@ -25,9 +25,9 @@ ok("the root api/meta-lead.mjs runs this handler", (await import(new URL("../../
 let calls = [], answer = {};
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
-  const svc = u.includes("/rest/v1/") ? "supabase" : u.startsWith("https://api.resend.com/") ? "resend" : u.startsWith("https://hooks.slack.com/") ? "slack" : u.startsWith("https://graph.facebook.com/") ? "meta" : "other";
+  const svc = u.includes("/rest/v1/") ? "supabase" : u.startsWith("https://api.resend.com/") ? "resend" : u.startsWith("https://hooks.slack.com/") ? "slack" : u.startsWith("https://graph.facebook.com/") ? "meta" : u.startsWith("https://services.leadconnectorhq.com/") ? "ghl" : "other";
   calls.push({ svc, url: u, headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null });
-  const a = answer[svc] || { status: 200, body: svc === "supabase" ? (u.endsWith("lead_capture_health") ? '"lead-capture v1"' : '"1b2c3d4e-0000-4000-8000-000000000000"') : svc === "slack" ? "ok" : svc === "meta" ? '{"events_received":1}' : '{"id":"e1"}' };
+  const a = answer[svc] || { status: 200, body: svc === "supabase" ? (u.endsWith("lead_capture_health") ? '"lead-capture v1"' : '"1b2c3d4e-0000-4000-8000-000000000000"') : svc === "slack" ? "ok" : svc === "meta" ? '{"events_received":1}' : svc === "ghl" ? (u.endsWith("/contacts/upsert") ? '{"contact":{"id":"ghl_c1","tags":[]}}' : "{}") : '{"id":"e1"}' };
   if (a.throw) throw new Error("network down");
   return new Response(a.body ?? "", { status: a.status });
 };
@@ -40,7 +40,7 @@ const ENV = {
   META_PIXEL_ID: "1234567890", META_CAPI_TOKEN: "EAAtesttokenSECRET", META_TEST_EVENT_CODE: "TEST123",
   PROSPECT_EMAIL_FROM: "Ali at Rempo <ali@example.com>", PROSPECT_REPLY_TO: "ali@example.com"
 };
-const ALL = [...Object.keys(ENV), "META_GRAPH_VERSION", "VERCEL_ENV", "VERCEL_GIT_COMMIT_REF", "VERCEL_GIT_COMMIT_SHA"];
+const ALL = [...Object.keys(ENV), "GHL_TOKEN", "GHL_LOCATION_ID", "META_GRAPH_VERSION", "VERCEL_ENV", "VERCEL_GIT_COMMIT_REF", "VERCEL_GIT_COMMIT_SHA"];
 function setEnv(over = {}) {
   for (const k of ALL) delete process.env[k];
   Object.assign(process.env, ENV, over);
@@ -72,7 +72,7 @@ async function call(body, { method = "POST", headers = {} } = {}) {
   const res = { statusCode: 0, headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, end(s) { this.raw = s || ""; try { this.body = s ? JSON.parse(s) : null; } catch { this.body = s; } } };
   await handler(req, res);
   const by = (svc) => calls.filter((c) => c.svc === svc);
-  return { status: res.statusCode, body: res.body, raw: res.raw, supabase: by("supabase"), resend: by("resend"), slack: by("slack"), meta: by("meta") };
+  return { status: res.statusCode, body: res.body, raw: res.raw, supabase: by("supabase"), resend: by("resend"), slack: by("slack"), meta: by("meta"), ghl: by("ghl") };
 }
 
 /* ---------- Health ---------- */
@@ -218,6 +218,31 @@ answer = {};
 setEnv({ SUPABASE_URL: undefined, SUPABASE_ANON_KEY: undefined, RESEND_API_KEY: undefined, SLACK_WEBHOOK_URL: undefined });
 r = await call(REPORT);
 ok("nothing set up at all: 503 not configured", r.status === 503 && r.body.configured === false);
+
+/* ---------- The founder's GoHighLevel (owner, 2026-12-26): leads who agreed to email, so his workflows can email the
+   ones who do not buy. Never in the way of the visitor's answer ---------- */
+answer = {};
+setEnv();
+r = await call(REPORT);
+ok("GoHighLevel not set up: nothing sent there, the lead is fine", r.status === 200 && r.ghl.length === 0);
+setEnv({ GHL_TOKEN: "pit-meta-SECRET", GHL_LOCATION_ID: "loc_meta" });
+r = await call(REPORT);
+{
+  const up = r.ghl.find((c) => c.url.endsWith("/contacts/upsert")), tags = r.ghl.find((c) => c.url.endsWith("/tags")), note = r.ghl.find((c) => c.url.endsWith("/notes"));
+  ok("Gap Check: the lead goes to GoHighLevel as a contact (email, first name, business)", r.status === 200 && up && up.body.email === "tom@maplestreet.com"
+    && up.body.firstName === "Tom" && up.body.companyName === "Maple Street Plumbing" && up.body.locationId === "loc_meta", JSON.stringify(up && up.body));
+  ok("Gap Check: tagged rempo-lead, rempo-lead-meta-gap-report, rempo-from-meta-page, rempo-email-ok", tags && ["rempo-lead", "rempo-lead-meta-gap-report", "rempo-from-meta-page", "rempo-email-ok"].every((t) => tags.body.tags.includes(t)), JSON.stringify(tags && tags.body));
+  ok("Gap Check: a note with the form, the score and the business", note && /Gap Check on the Meta ads page/.test(note.body.body) && /Gap Check: score \d+/.test(note.body.body) && /Maple Street Plumbing/.test(note.body.body), note && note.body.body);
+  ok("GoHighLevel's token is never in the answer", !JSON.stringify(r.body).includes("pit-meta-SECRET"));
+}
+r = await call(CALL);
+ok("call step without the email box: not sent to GoHighLevel", r.status === 200 && r.ghl.length === 0, JSON.stringify(r.ghl.map((c) => c.url)));
+r = await call({ ...CALL, consentEmail: true });
+ok("call step with the email box: sent, tagged rempo-lead-meta-call and rempo-call-ok", r.status === 200 && r.ghl.some((c) => c.url.endsWith("/tags") && c.body.tags.includes("rempo-lead-meta-call") && c.body.tags.includes("rempo-call-ok")));
+answer = { ghl: { status: 500, body: '{"message":"down"}' } };
+r = await call(REPORT);
+ok("GoHighLevel failing: the lead is still stored and ok", r.status === 200 && r.body.ok && r.supabase.length === 1);
+answer = {};
 
 console.log(`check-api: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

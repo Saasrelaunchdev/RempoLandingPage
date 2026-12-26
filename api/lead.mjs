@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { supabaseConfig, rest, notConnected, refused, unreachable, deployment, send, readJson } from "./_lib/lead-store.mjs";
 import { normalize, HONEYPOT, EMAIL, phoneDigits } from "./_lib/lead-fields.mjs";
 import { notifyConfig, notifyLead } from "./_lib/lead-notify.mjs";
+import { ghlConfig, handOffLead } from "./_lib/checkout/ghl.mjs";
 
 export const SETTINGS = {
   site: "Rempo",       // names the site in the notices
@@ -62,7 +63,7 @@ export default async function handler(req, res) {
     try {
       const r = await rest(cfg, "rpc/submit_lead", { method: "POST", body: { payload } });
       if (r.status === 200) {
-        await notifyLead(lead, { stored: true, id: typeof r.data === "string" ? r.data : "", site: SETTINGS.site });
+        await Promise.all([notifyLead(lead, { stored: true, id: typeof r.data === "string" ? r.data : "", site: SETTINGS.site }), toGoHighLevel(lead)]);
         return send(res, 200, { ok: true });
       }
       const message = r.data && typeof r.data === "object" && r.data.message;
@@ -79,9 +80,18 @@ export default async function handler(req, res) {
     reason = notConnected(cfg);
   }
   // Not stored: the notices carry it alone, with the reason. It counts as received if at least one of them went out.
-  const sent = await notifyLead(lead, { stored: false, reason, deployment: deployment(), healthUrl, site: SETTINGS.site });
+  const [sent] = await Promise.all([notifyLead(lead, { stored: false, reason, deployment: deployment(), healthUrl, site: SETTINGS.site }), toGoHighLevel(lead)]);
   if (sent.email || sent.slack) return send(res, 200, { ok: true, stored: false });
   return send(res, 502, { error: "could not store the lead" });
+}
+
+// The founder's GoHighLevel, for leads who agreed to email, so his workflows can email the ones who do not buy (owner,
+// 2026-12-26; api/_lib/checkout/ghl.mjs, handOffLead). It never holds up or fails the visitor's answer.
+async function toGoHighLevel(lead) {
+  try { return await handOffLead(ghlConfig(), lead); } catch (e) {
+    console.error("GoHighLevel lead handoff:", e && e.message);
+    return { error: String(e && e.message) };
+  }
 }
 
 // GET /api/lead: what this deployment sees and whether each part works. Names and true or false only, never a value.

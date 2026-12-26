@@ -59,7 +59,7 @@ function stub(routes) {
         const status = out.status || 200;
         // 204 and 304 carry no body
         const body = status === 204 || status === 304 || out.body === undefined ? null : typeof out.body === "string" ? out.body : JSON.stringify(out.body);
-        return new Response(body, { status, headers: { "content-type": "application/json" } });
+        return new Response(body, { status, headers: { "content-type": "application/json", ...(out.headers || {}) } });
       }
     }
     return new Response(JSON.stringify({ error: `not stubbed: ${url}` }), { status: 599 });
@@ -348,6 +348,65 @@ test("GET /api/checkout?health=1 reports names and true or false, never a value"
   r = await call(req({ url: "/api/checkout?health=1" }));
   assert.equal(r.data.ready, true, JSON.stringify(r.data.onboardingEmail));
   assert.equal(r.data.onboardingEmail.on, false);
+});
+
+// Every email after a checkout runs in Stripe's webhook, and when Stripe cannot reach it nothing looks wrong on the page:
+// the report reads the endpoint from Stripe and says what to change (owner, 2026-12-26: rempo.io began redirecting to
+// www.rempo.io, and Stripe does not follow redirects)
+test("the health report reads Stripe's webhook endpoint: fine, a redirect, a missing event, disabled, none, unreadable", async () => {
+  env({ VERCEL_ENV: undefined });
+  const ALL = ["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.expired"];
+  const base = [stripePrices, [at("proj.supabase.co", "/rest/v1/rpc/checkout_health"), () => ({ body: "checkout v2" })],
+    [at("services.leadconnectorhq.com", "/contacts/"), () => ({ body: { contacts: [] } })]];
+  let endpoints = [], listing = () => ({ body: { object: "list", data: endpoints } });
+  const site = (u) => u.pathname === "/api/stripe-webhook";
+  const answers = (u) => (u.host === "rempo.io" ? { status: 308, headers: { location: "https://www.rempo.io/api/stripe-webhook" }, body: "Redirecting..." }
+    : { status: 400, body: { error: "signature check failed: no Stripe-Signature header" } });
+  const health = async () => {
+    stub([...base, [at("api.stripe.com", "/v1/webhook_endpoints"), (u) => listing(u)], [site, answers]]);
+    return (await call(req({ url: "/api/checkout?health=1", headers: { host: "www.rempo.io" } }))).data;
+  };
+  // www, every event, enabled, and it answers (400 without a signature): fine
+  endpoints = [{ url: "https://www.rempo.io/api/stripe-webhook", status: "enabled", enabled_events: ALL }];
+  let d = await health();
+  assert.equal(d.stripe.webhook.ok, true, JSON.stringify(d.stripe.webhook));
+  assert.equal(d.ready, true);
+  // The apex, which redirects to www: every event fails, and the fix names the address to use
+  endpoints = [{ url: "https://rempo.io/api/stripe-webhook", status: "enabled", enabled_events: ALL }];
+  d = await health();
+  assert.equal(d.stripe.webhook.ok, false);
+  assert.equal(d.stripe.webhook.redirects, true);
+  assert.match(d.stripe.webhook.fix, /sends to https:\/\/rempo\.io\/api\/stripe-webhook, which redirects to https:\/\/www\.rempo\.io\. Stripe does not follow redirects/);
+  assert.match(d.stripe.webhook.fix, /change its URL to https:\/\/www\.rempo\.io\/api\/stripe-webhook \(its signing secret stays the same\)/);
+  assert.match(d.stripe.webhook.fix, /test mode/);
+  assert.equal(d.ready, false, "no email can go out: not ready");
+  // No checkout.session.expired: no reminder and no team notice for unpaid checkouts
+  endpoints = [{ url: "https://www.rempo.io/api/stripe-webhook", status: "enabled", enabled_events: ALL.slice(0, 2) }];
+  d = await health();
+  assert.deepEqual(d.stripe.webhook.missingEvents, ["checkout.session.expired"]);
+  assert.match(d.stripe.webhook.fix, /add checkout\.session\.expired \(without it, nobody hears about a checkout left unpaid/);
+  assert.equal(d.ready, false);
+  // Every event ("*") is fine; disabled is not
+  endpoints = [{ url: "https://www.rempo.io/api/stripe-webhook", status: "enabled", enabled_events: ["*"] }];
+  assert.equal((await health()).stripe.webhook.ok, true);
+  endpoints = [{ url: "https://www.rempo.io/api/stripe-webhook", status: "disabled", enabled_events: ALL }];
+  assert.match((await health()).stripe.webhook.fix, /is disabled/);
+  // Only another site's endpoint: on Production that is a fix, on a Preview only a note
+  endpoints = [{ url: "https://example.com/hooks/stripe", status: "enabled", enabled_events: ALL }];
+  d = await health();
+  assert.equal(d.stripe.webhook.ok, null);
+  assert.match(d.stripe.webhook.note, /no webhook endpoint/);
+  env({ VERCEL_ENV: "production" });
+  d = await health();
+  assert.equal(d.stripe.webhook.ok, false);
+  assert.match(d.stripe.webhook.fix, /no endpoint sends to this site.*Add an endpoint for https:\/\/www\.rempo\.io\/api\/stripe-webhook with the events checkout\.session\.completed, checkout\.session\.async_payment_succeeded, checkout\.session\.expired/);
+  env({ VERCEL_ENV: undefined });
+  // A key that may not list endpoints: said, not counted against ready
+  listing = () => ({ status: 403, body: { error: { message: "permission" } } });
+  d = await health();
+  assert.equal(d.stripe.webhook.ok, null);
+  assert.match(d.stripe.webhook.check, /may not read webhook endpoints/);
+  assert.equal(d.ready, true);
 });
 
 // Buyers' inboxes take mail only from a domain verified in Resend: the report says whether the sender's is, so the owner

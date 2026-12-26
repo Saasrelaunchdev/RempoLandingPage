@@ -550,3 +550,28 @@ test("2026-12-25: the logo is the founder's own mark on every page, footer and t
     assert.ok(b && Buffer.from(b[1], "base64").toString().includes(NEW), `${p}: the tab icon is not the founder's mark`);
   }
 });
+
+test("2026-12-26: form leads who tick the email box reach GoHighLevel, from the landing page and the Meta ads page", async () => {
+  assert.ok(read("api/lead.mjs").includes("handOffLead("), "api/lead.mjs no longer hands its leads to GoHighLevel");
+  assert.ok(read("meta/api/lead.mjs").includes("handOffLead("), "meta/api/lead.mjs no longer hands its leads to GoHighLevel");
+  const { handOffLead, leadTags } = await import("../../api/_lib/checkout/ghl.mjs");
+  const lead = { form: "meta-gap-report", name: "Tom", email: "tom@example.com", company: "Maple", consent: { consentEmail: true }, fields: {}, meta: {} };
+  assert.deepEqual(leadTags(lead), ["rempo-lead", "rempo-lead-meta-gap-report", "rempo-from-meta-page", "rempo-email-ok"]);
+  // Never without the email box (no call to GoHighLevel at all)
+  const saved = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error("GoHighLevel was called for a lead who did not agree to email"); };
+  try {
+    const out = await handOffLead({ ok: true, token: "t", locationId: "l", fields: {} }, { ...lead, consent: { consentPhone: true } });
+    assert.equal(out.skipped, "did not agree to email");
+  } finally { globalThis.fetch = saved; }
+});
+
+test("2026-12-26: Stripe's webhook is the www address, and the health report reads it from Stripe", async () => {
+  const { WEBHOOK_EVENTS, WEBHOOK_PATH } = await import("../../api/_lib/checkout/webhook-check.mjs");
+  assert.equal(WEBHOOK_PATH, "/api/stripe-webhook");
+  assert.deepEqual(WEBHOOK_EVENTS, ["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.expired"]);
+  assert.ok(read("api/checkout.mjs").includes("webhookCheck("), "the health report no longer reads Stripe's webhook endpoint");
+  const guide = read("checkout/README.md");
+  assert.ok(guide.includes("Add endpoint: `https://www.rempo.io/api/stripe-webhook`"), "checkout/README.md: the webhook must be the www address");
+  assert.ok(!guide.includes("Add endpoint: `https://rempo.io/api/stripe-webhook`"), "checkout/README.md gives the address that redirects again");
+});

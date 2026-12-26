@@ -26,6 +26,7 @@ import { storeConfig, storeHealth, storeNotConnected, STORE_SCHEMA } from "./_li
 import { onboardingEmailConfig, onboardingEmailNotReady, senderDomain } from "./_lib/checkout/onboarding.mjs";
 import { openTimes, setupCalendarId } from "./_lib/checkout/setup-call.mjs";
 import { landingOf, buyPath } from "./_lib/checkout/purchase.mjs";
+import { webhookCheck } from "./_lib/checkout/webhook-check.mjs";
 import { routeFor } from "../assets/checkout-shared.mjs";
 
 const env = (n) => (process.env[n] ? String(process.env[n]).trim() : "");
@@ -259,6 +260,8 @@ async function health(req, res) {
     }
   }
   if (!stripeOut.webhookSecret) stripeOut.webhookFix = "Set STRIPE_WEBHOOK_SECRET (whsec_...) from the webhook endpoint for https://<the-site>/api/stripe-webhook";
+  // Does Stripe's webhook reach this site? Every email after a checkout runs in it (owner, 2026-12-26)
+  if (stripeOut.ok) stripeOut.webhook = await webhookCheck(cfg, originOf(req), { production: isProductionSite() });
   const open = isOpen(cfg) && Boolean(stripeOut.plansOnSale && stripeOut.plansOnSale.length);
   if (cfg.mode === "live" && !checkoutOpenFlag()) stripeOut.closed = "Live key set: checkout stays closed until CHECKOUT_OPEN=true";
   if (cfg.mode === "test" && isProductionSite() && !checkoutOpenFlag()) stripeOut.closed = "Test key on the production site: checkout stays closed. Put the test key on Preview only, and the live key on Production";
@@ -327,7 +330,7 @@ async function health(req, res) {
   const notices = { email: Boolean(n.email), slack: Boolean(n.slack) };
   const leadsOut = { ok: leads.ok, ...(leads.ok ? {} : { fix: notConnected(leads) }) };
   const placeholders = [SETTINGS.guarantee ? null : "guarantee: no guarantee line yet (api/_lib/checkout/config.mjs)"].filter(Boolean);
-  const ready = Boolean(stripeOut.ok && stripeOut.webhookSecret && stripeOut.plansOnSale && stripeOut.plansOnSale.length && purchases.ok && gohighlevel.ok && onboarding.ok
+  const ready = Boolean(stripeOut.ok && stripeOut.webhookSecret && !(stripeOut.webhook && stripeOut.webhook.ok === false) && stripeOut.plansOnSale && stripeOut.plansOnSale.length && purchases.ok && gohighlevel.ok && onboarding.ok
     && (onboardingEmail.ok || !onboardingEmail.on));
   send(res, 200, { ready, open, stripe: stripeOut, purchases, gohighlevel, setupCall, onboarding, onboardingEmail, leads: leadsOut, notices, placeholders, deployment: deployment(), vars });
 }
